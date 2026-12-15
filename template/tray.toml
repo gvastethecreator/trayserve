@@ -1,0 +1,3 @@
+# Copy this folder to your project as tray/ and change the address.
+url  = "http://127.0.0.1:3000/"
+icon = "icon.ico"

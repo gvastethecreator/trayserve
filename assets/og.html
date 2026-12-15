@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- Source of docs/site/og.png: open it at 1200x630 and save a capture. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>trayserve, share image</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1200px; height: 630px; overflow: hidden; background: #111; color: #f2f2f2; position: relative; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+  h1 { font: 600 80px/1 Bahnschrift, sans-serif; letter-spacing: -.02em; position: absolute; left: 56px; top: 40px; }
+  h1 span { color: #a3a3a3; display: block; }
+  .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 200px; background: #202020; border-top: 1px solid #3a3a3a; }
+  .name { position: absolute; left: 56px; bottom: 64px; font: 600 46px/1 Bahnschrift, sans-serif; }
+  .what { position: absolute; left: 56px; bottom: 28px; font-size: 22px; color: #bdbdbd; line-height: 1; }
+  .tray { position: absolute; right: 56px; bottom: 28px; display: flex; gap: 16px; }
+  canvas { width: 144px; height: 144px; image-rendering: pixelated; }
+  .tip { position: absolute; right: 298px; bottom: 216px; background: #2b2b2b; border: 1px solid #4a4a4a; border-radius: 6px; padding: 14px 22px; font-size: 27px; line-height: 1.4; white-space: pre; }
+</style>
+<h1>Which local server<br>is running? <span>Look next to the clock.</span></h1>
+<div class="tip"></div>
+<div class="bar"><p class="name">trayserve</p><p class="what">Tray icon for Windows, 350 KB</p>
+<div class="tray"><canvas></canvas><canvas></canvas><canvas></canvas><canvas></canvas></div></div>
+<script src="../docs/site/icon.js"></script>
+<script src="../docs/site/status.js"></script>
+<script>
+  const icons = [["notes", "ok"], ["shop", "warn"], ["neutral", "fail"], ["photos", "gray"]];
+  document.querySelectorAll("canvas").forEach((c, i) => trayIcon.paint(c, icons[i][0], 24, icons[i][1]));
+  const report = trayStatus.report('{"status":"warn","text":"2 jobs waiting"}');
+  document.querySelector(".tip").textContent = trayStatus.tooltip("shop", { is: "up", report }).text;
+</script>
+</html>

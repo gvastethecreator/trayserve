@@ -1,0 +1,302 @@
+// The taskbar at the foot of the page: a drawn cursor tells how trayserve works, in a loop.
+// Every frame is computed from the time alone, so pausing, looping and the still version are exact.
+(() => {
+  const { paint } = trayIcon;
+  const { report, dot, tooltip } = trayStatus;
+  const { json, PAGES, menuTexts } = trayDemo;
+
+  const LENGTH = 16;
+  const FAILS = 1.6;
+  const MENU = 5.35;
+  const RESTART = 6.8;
+  const BACK = 9.2;
+  const OPEN = 10.9;
+  const CLOSE = 14.2;
+
+  const SAY = [
+    [0, "Four servers, all fine."],
+    [FAILS, "One stops answering."],
+    [3.4, "Hover to see which."],
+    [MENU - 0.1, "Right-click to restart it."],
+    [RESTART, "It’s starting…"],
+    [BACK, "And it’s back."],
+    [OPEN - 0.1, "Click to open it."],
+    [CLOSE, "Four servers, all fine."],
+  ];
+  // [from, to, place]: the cursor rests between two moves. It ends where it began.
+  const MOVES = [
+    [2.4, 3.4, "icon"],
+    [5.75, 6.35, "restart"],
+    [7.15, 7.75, "icon"],
+    [11.5, 12.2, "page"],
+    [13.1, 13.75, "close"],
+    [14.45, 15.5, "rest"],
+  ];
+  const PRESSES = [MENU - 0.12, RESTART - 0.12, OPEN - 0.12, CLOSE - 0.12];
+  const TIPS = [[3.65, MENU - 0.1], [7.95, OPEN - 0.1]];
+  const RINGS = [FAILS, RESTART, BACK];
+  const STILLS = [[4.6, "One stopped answering."], [6.6], [8.6], [12.8]];
+
+  const PROJECTS = [
+    ["notes", "notes", { status: "ok", text: "Synced 2 min ago" }],
+    ["shop", "shop", { status: "ok", text: "3 orders today" }],
+    ["docs", "neutral", { status: "ok", text: "Up to date" }],
+    ["photos", "photos", { status: "ok", text: "Up to date" }],
+  ].map(([name, shape, body]) => ({ name, shape, up: { is: "up", report: report(json(body)) } }));
+  const STAR = 1;
+
+  const phase = (t) => {
+    if (t < FAILS || t >= BACK) return PROJECTS[STAR].up;
+    return t < RESTART ? { is: "down", red: true } : { is: "starting" };
+  };
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  /** 0 to 1 and back to 0: in from `a`, out until `b`. */
+  const shown = (t, a, b, time = 0.16) => clamp((t - a) / time) * clamp((b - t) / time);
+  /** A hand: quick to leave, slow to arrive (minimum jerk, peak a little before the middle). */
+  const hand = (p) => {
+    const q = p ** 0.82;
+    return q * q * q * (q * (q * 6 - 15) + 10);
+  };
+
+  const make = (html) => {
+    const n = document.createElement("template");
+    n.innerHTML = html;
+    return n.content;
+  };
+  const SCENE = `
+    <svg class="chev" viewBox="0 0 12 12"><path d="M2 8l4-4 4 4"/></svg>
+    <div class="s-tray">${PROJECTS.map(() => "<span><canvas></canvas></span>").join("")}<i class="s-ring"></i></div>
+    <time class="clock"></time>
+    <div class="s-window"><div class="window-head"><span>localhost:5173</span><b>×</b></div><div class="window-page">${PAGES[PROJECTS[STAR].name]}</div></div>
+    <div class="s-tip"></div>
+    <div class="s-menu"></div>
+    <svg class="s-cursor" viewBox="0 0 20 28"><path d="M2 2v20l4.8-4.4 3.2 7.6 3.8-1.6-3.2-7.4H17z"/></svg>`;
+
+  /** Builds the scene inside `bar`; `say` shows the sentence, always `text` if given. Returns what moves it. */
+  function scene(bar, say, text) {
+    const desk = bar.closest(".frame, #foot");
+    bar.append(make(SCENE));
+    const $ = (q) => bar.querySelector(q);
+    const [tray, ring, win, tip, menu, cursor] = [".s-tray", ".s-ring", ".s-window", ".s-tip", ".s-menu", ".s-cursor"].map($);
+    const icons = [...tray.querySelectorAll("span")];
+    $(".clock").textContent = document.getElementById("clock").textContent;
+    for (const line of menuTexts(PROJECTS[STAR].name, "bun run dev")) {
+      const row = document.createElement(line ? "p" : "hr");
+      if (line) row.textContent = line;
+      if (line?.startsWith("Runs:")) row.className = "off";
+      menu.append(row);
+    }
+    const rows = [...menu.querySelectorAll("p")];
+    const restart = rows.find((r) => r.textContent === "Restart");
+    const wall = trayWallpaper(desk.querySelector(".wall"), () => {
+      const [b, d, i] = [bar.parentElement, desk, tray].map((n) => n.getBoundingClientRect());
+      return {
+        width: d.width,
+        height: b.top - d.top,
+        cell: innerWidth > 720 ? 4 : 3,
+        center: [i.left + i.width / 2 - d.left, i.top + i.height / 2 - d.top],
+        quiet: desk.querySelectorAll(".links span, .links a"),
+        big: desk.querySelectorAll(".say"),
+      };
+    });
+    let walled = "";
+    let star = [0, 0];
+    let at = {};
+    let middle = 0;
+    let hits = [];
+    let drawn = "";
+
+    const box = (n) => {
+      const b = bar.getBoundingClientRect();
+      const r = n.getBoundingClientRect();
+      return { x: r.left - b.left, y: r.top - b.top, w: r.width, h: r.height };
+    };
+    const inside = (n, fx, fy) => {
+      const r = box(n);
+      return [r.x + r.w * fx, r.y + r.h * fy];
+    };
+    const over = (n, x) => {
+      n.style.left = `${clamp(x - n.offsetWidth / 2, 0, bar.clientWidth - n.offsetWidth)}px`;
+    };
+
+    function layout() {
+      for (const n of [win, menu, tip]) n.style.transform = "none";
+      const size = Math.round(24 * devicePixelRatio);
+      for (const [i, p] of PROJECTS.entries()) if (i !== STAR) paint(icons[i].firstChild, p.shape, size, dot(p.up));
+      drawn = "";
+      wall.layout();
+      walled = "";
+      const [d, s] = [desk, icons[STAR]].map((n) => n.getBoundingClientRect());
+      star = [s.left + s.width / 2 - d.left, s.top + s.height / 2 - d.top];
+      // The arrow points at the left of the icon: the dot, at the right, has to stay in sight.
+      const icon = inside(icons[STAR], 0.07, 0.28);
+      middle = inside(icons[STAR], 0.5, 0.5)[0];
+      over(menu, middle);
+      at = {
+        icon,
+        rest: [Math.max(icon[0] - 250, bar.clientWidth * 0.12), -120],
+        restart: inside(restart, 0.3, 0.55),
+        page: inside(win, 0.42, 0.66),
+        close: inside(win.querySelector("b"), 0.5, 0.5),
+      };
+      hits = rows.filter((r) => !r.className).map((r) => [r, box(r)]);
+    }
+
+    function cursorAt(t) {
+      let from = at.rest;
+      for (const [a, b, place] of MOVES) {
+        const to = at[place];
+        if (t < a) break;
+        if (t < b) {
+          const p = hand((t - a) / (b - a));
+          const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+          const arc = Math.sin(Math.PI * p) * 0.09;
+          return [from[0] + dx * p + dy * arc, from[1] + dy * p - dx * arc];
+        }
+        from = to;
+      }
+      return from;
+    }
+
+    const pop = (n, v, y, scale) => {
+      n.style.opacity = v;
+      n.style.transform = `translateY(${(1 - v) * y}px) scale(${1 - (1 - v) * scale})`;
+    };
+
+    function seek(t) {
+      const now = phase(t);
+      const color = dot(now);
+      const size = Math.round(24 * devicePixelRatio);
+      if (drawn !== color) paint(icons[STAR].firstChild, PROJECTS[STAR].shape, size, color);
+      drawn = color;
+
+      const status = tooltip(PROJECTS[STAR].name, now).text;
+      if (tip.textContent !== status) {
+        tip.textContent = status;
+        over(tip, middle);
+      }
+      pop(tip, Math.max(...TIPS.map(([a, b]) => shown(t, a, b, 0.14))), 4, 0);
+      pop(menu, shown(t, MENU, RESTART + 0.12, 0.12), 6, 0);
+      pop(win, shown(t, OPEN, CLOSE + 0.2, 0.2), 24, 0.14);
+
+      const [x, y] = cursorAt(t);
+      const press = Math.max(...PRESSES.map((p) => shown(t, p - 0.08, p + 0.14, 0.1)));
+      cursor.style.transform = `translate(${x - 2}px, ${y - 2}px) scale(${1 - press * 0.18})`;
+      const menuOpen = t > MENU && t < RESTART;
+      for (const [r, b] of hits) r.classList.toggle("hot", menuOpen && x >= b.x && x <= b.x + b.w && y >= b.y && y < b.y + b.h);
+      icons[STAR].classList.toggle("hot", menuOpen || Math.hypot(x - at.icon[0], y - at.icon[1]) < 18);
+
+      const change = RINGS.findLast((r) => r <= t) ?? -9;
+      const since = t - change;
+      const age = since < trayWallpaper.WAVE ? since : undefined;
+      // At rest the wallpaper is already there.
+      const picture = age ?? color;
+      if (walled !== picture) {
+        walled = picture;
+        wall.draw(
+          PROJECTS.map((p, i) =>
+            i === STAR
+              ? { before: trayWallpaper.strength(phase(change - 0.01)), after: trayWallpaper.strength(now), tint: color, age, at: star }
+              : { before: 1, after: 1, tint: "ok" },
+          ),
+        );
+      }
+
+      const p = clamp(since / 0.7);
+      ring.style.setProperty("--c", `var(--${color})`);
+      ring.style.opacity = p < 1 ? (1 - p) ** 1.5 : 0;
+      ring.style.transform = `scale(${1 + 2.6 * (1 - (1 - p) ** 3)})`;
+
+      const i = SAY.findLastIndex(([a]) => a <= t);
+      if (say.textContent !== (text ?? SAY[i][1])) say.textContent = text ?? SAY[i][1];
+      // The first sentence is already there when the loop begins again.
+      const inn = i ? clamp((t - SAY[i][0]) / 0.2) : 1;
+      const out = SAY[i + 1] ? clamp((SAY[i + 1][0] - t) / 0.12) : 1;
+      say.style.opacity = Math.min(inn, out);
+    }
+    return { layout, seek };
+  }
+
+  // --- On the page ----------------------------------------------------------------------------
+  const foot = document.getElementById("foot");
+  const live = foot.querySelector(".s-bar .wrap");
+  const button = document.getElementById("pause");
+  const stills = document.getElementById("stills");
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  let moving;
+  let frames = [];
+  let t = 0;
+  let paused = false;
+  let visible = false;
+  let last = 0;
+  let frame = 0;
+
+  function step(now) {
+    // The first frame can carry a time from just before `last`.
+    t = (t + clamp((now - last) / 1000, 0, 0.1)) % LENGTH;
+    last = now;
+    moving.seek(t);
+    frame = requestAnimationFrame(step);
+  }
+
+  function update() {
+    const run = visible && !paused && !still.matches && !document.hidden;
+    if (run === Boolean(frame)) return;
+    if (run) {
+      last = performance.now();
+      frame = requestAnimationFrame(step);
+    } else {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    }
+  }
+
+  function arrange() {
+    foot.classList.toggle("still", still.matches);
+    stills.hidden = !still.matches;
+    if (still.matches && !frames.length)
+      frames = STILLS.map(([time, text]) => {
+        const n = make('<div class="frame"><canvas class="wall"></canvas><p class="say"></p><div class="s-bar"><div class="in"></div></div></div>').firstChild;
+        stills.append(n);
+        return [scene(n.querySelector(".in"), n.querySelector(".say"), text), time];
+      });
+    if (!still.matches) moving ??= scene(live, foot.querySelector(".say"));
+    for (const [s, time] of still.matches ? frames : [[moving, t]]) {
+      s.layout();
+      s.seek(time);
+    }
+    update();
+  }
+
+  button.onclick = () => {
+    paused = !paused;
+    button.textContent = paused ? "Play" : "Pause";
+    button.classList.toggle("off", paused);
+    update();
+  };
+  new IntersectionObserver(([e]) => {
+    visible = e.isIntersecting;
+    update();
+  }).observe(live);
+  document.addEventListener("visibilitychange", update);
+  still.addEventListener("change", arrange);
+  addEventListener("resize", arrange);
+  document.fonts?.ready.then(arrange);
+  foot.classList.add("ready");
+  arrange();
+
+  // For captures: shows one moment of the story.
+  globalThis.trayStory = {
+    LENGTH,
+    seek(time) {
+      t = time % LENGTH;
+      moving?.seek(t);
+    },
+    get time() {
+      return t;
+    },
+    get running() {
+      return Boolean(frame);
+    },
+  };
+})();

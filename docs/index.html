@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>trayserve: a Windows tray icon for your local server</title>
+<meta name="description" content="A 350 KB Windows tray icon that shows if your local server is running. Hover to see how it is, click to open it, right-click to start, restart or stop it.">
+<link rel="canonical" href="https://gvastethecreator.github.io/trayserve/">
+<link rel="icon" href="site/favicon.png" type="image/png" sizes="32x32">
+<meta name="theme-color" content="#111111">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="trayserve">
+<meta property="og:title" content="trayserve: a Windows tray icon for your local server">
+<meta property="og:description" content="Hover to see how it is, click to open it, right-click to start, restart or stop it. 350 KB, no dependencies.">
+<meta property="og:url" content="https://gvastethecreator.github.io/trayserve/">
+<meta property="og:image" content="https://gvastethecreator.github.io/trayserve/site/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Four tray icons on a taskbar, one per local server, each with a colored status dot. A tooltip reads: shop, warning, 2 jobs waiting.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="site/site.css">
+<script src="site/icon.js" defer></script>
+<script src="site/status.js" defer></script>
+<script src="site/wallpaper.js" defer></script>
+<script src="site/demo.js" defer></script>
+<script src="site/story.js" defer></script>
+<noscript><style>.bar { display: none; }</style></noscript>
+</head>
+<body>
+<a class="skip" href="#add">Skip the demo</a>
+
+<main>
+<section class="desk" aria-labelledby="title">
+  <canvas class="wall" aria-hidden="true"></canvas>
+  <header class="wrap top">
+    <span class="brand"><canvas width="16" height="16" data-icon="neutral" data-dot="ok" aria-hidden="true"></canvas>trayserve</span>
+    <nav aria-label="Project">
+      <a href="https://github.com/gvastethecreator/trayserve">GitHub</a>
+      <a href="https://www.npmjs.com/package/trayserve">npm</a>
+      <a href="https://github.com/gvastethecreator/trayserve/releases/latest">Download</a>
+    </nav>
+  </header>
+
+  <div class="wrap room">
+    <div class="pitch">
+      <h1 id="title">Which local server is running? <span>Look next to the clock.</span></h1>
+      <p>trayserve is a tray icon for Windows, one per project. Its dot shows how your server is doing. Hover to read why, click to open it, right-click to start or stop it.</p>
+      <p class="facts">One 350 KB program. No dependencies.</p>
+      <div class="cmd" id="hero-install" hidden><code></code><button type="button" data-copy="install">Copy</button></div>
+    </div>
+
+    <form class="answer" id="answer" aria-labelledby="answer-title" hidden>
+      <div class="answer-head">
+        <h2 id="answer-title">What <b data-name>shop</b> answers</h2>
+        <code data-url></code>
+      </div>
+      <fieldset class="codes">
+        <legend class="sr">Response</legend>
+        <label><input type="radio" name="code" value="200" checked><span>200</span></label>
+        <label><input type="radio" name="code" value="500"><span>500</span></label>
+        <label><input type="radio" name="code" value="0"><span>No answer</span></label>
+      </fieldset>
+      <label class="sr" for="body">JSON body, editable</label>
+      <textarea id="body" spellcheck="false" autocomplete="off" autocapitalize="off" rows="5" aria-describedby="note"></textarea>
+      <div class="sets" role="group" aria-label="Set status">
+        <span aria-hidden="true">status</span>
+        <button type="button" data-status="ok">ok</button>
+        <button type="button" data-status="warn">warn</button>
+        <button type="button" data-status="fail">fail</button>
+        <button type="button" data-status="busy">busy</button>
+      </div>
+      <div class="answer-foot"><p id="note"></p><output id="count" for="body" title="Tooltip length"></output></div>
+    </form>
+  </div>
+
+  <div class="bar">
+    <div class="wrap bar-in">
+      <div class="window" id="window" role="dialog" aria-labelledby="window-url" hidden>
+        <div class="window-head"><span id="window-url"></span><button type="button" id="window-close" aria-label="Close window">×</button></div>
+        <div class="window-page" id="window-page"></div>
+      </div>
+
+      <div class="legend">
+        <p class="hint" id="hint"><span class="fine">Hover, click or right-click the icons.</span><span class="coarse">Tap to open. Hold for the menu.</span><span class="keys">Enter opens. Shift+F10 shows the menu.</span></p>
+        <p class="scale">Example projects, magnified <span id="zoom">4</span>×. <span>Actual size: <span id="actual" aria-hidden="true"></span></span></p>
+        <p class="gone" id="gone" hidden><span></span> <button type="button">Show it again</button></p>
+      </div>
+
+      <div class="tray" id="tray" role="group" aria-label="Tray icons" aria-describedby="hint"></div>
+      <time class="clock" id="clock" aria-hidden="true"></time>
+
+      <div class="tip" id="tip" aria-hidden="true" hidden></div>
+      <div class="balloon" id="balloon" role="status" hidden></div>
+      <div class="menu" id="menu" role="menu" hidden></div>
+    </div>
+  </div>
+  <p class="sr" id="live" aria-live="polite"></p>
+  <noscript><p class="wrap noscript">The demo needs JavaScript. These are the four states of the icon: <img src="states.svg" width="800" height="364" alt="The tray icon responding, warning, failing and stopped, on a dark and a light taskbar"></p></noscript>
+</section>
+
+<section class="wrap part" id="add" aria-labelledby="add-title">
+  <div class="lead">
+    <h2 id="add-title">Add it to a project</h2>
+    <p><code>init</code> creates a <code>tray/</code> folder to commit. The icon is an <code>.ico</code> or a square <code>.png</code> from your project, or a neutral one if it finds none.</p>
+    <div class="sizes" aria-hidden="true"><canvas width="16" height="16" data-icon="neutral" data-dot="gray"></canvas><canvas width="20" height="20" data-icon="neutral" data-dot="fail"></canvas><canvas width="24" height="24" data-icon="neutral" data-dot="warn"></canvas><canvas width="32" height="32" data-icon="neutral" data-dot="ok"></canvas></div>
+  </div>
+  <div class="body">
+    <div class="code">
+      <button type="button" data-copy="steps">Copy</button>
+      <!-- The install command lives only here. The first screen and the copy buttons read it from this line. -->
+      <pre id="steps"><code><span id="install">npm install -D trayserve</span>
+npx trayserve init http://localhost:3000
+npx trayserve</code></pre>
+    </div>
+    <div class="toml">
+      <p class="file">tray/tray.toml</p>
+      <pre><code>url  = "http://localhost:3000/"
+icon = "icon.ico"</code></pre>
+      <p>These two lines are all it needs. Edits apply at the next check, without closing the icon.</p>
+      <pre><code>health = "http://localhost:3000/health"
+start  = ["npm", "run", "dev"]</code></pre>
+      <p>Optional. <code>health</code> is the address to check. <code>start</code> adds Start, Restart and Stop to the menu, and <code>init</code> fills it in if your <code>package.json</code> has a <code>dev</code> or <code>start</code> script.</p>
+    </div>
+    <div class="other">
+      <h3>Not a JavaScript project?</h3>
+      <p>Copy <a href="https://github.com/gvastethecreator/trayserve/tree/main/template"><code>template/</code></a> into it as <code>tray/</code>, set your address in <code>tray.toml</code> and run this. It downloads the program once, checks its SHA256 and shows the icon.</p>
+      <div class="code">
+        <button type="button" data-copy="ps">Copy</button>
+        <pre id="ps"><code>powershell -ExecutionPolicy Bypass -File tray\get.ps1</code></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap part" id="stop" aria-labelledby="stop-title">
+  <div class="lead">
+    <h2 id="stop-title">Stop only closes your server</h2>
+    <p>Three things could be using your port. Press Stop and see what happens to each.</p>
+    <button type="button" class="press" id="press" aria-pressed="false" hidden>Stop</button>
+  </div>
+  <div class="body">
+    <ol class="cases" id="cases">
+      <li>
+        <p class="who">You started it from the icon, even if you closed and reopened the icon</p>
+        <p class="proc"><code>npm run dev</code><code class="kid">node server.js</code></p>
+        <p class="end">Ended, with the processes it created.</p>
+      </li>
+      <li class="safe">
+        <p class="who">You started it in a terminal</p>
+        <p class="proc"><code>npm run dev</code><code class="kid">node server.js</code></p>
+        <p class="end">Not touched, even with the same command.</p>
+      </li>
+      <li class="safe">
+        <p class="who">It is another program</p>
+        <p class="proc"><code>python app.py</code></p>
+        <p class="end">Port 3000 is used by process 9120, which this icon did not start. Nothing was touched.</p>
+      </li>
+    </ol>
+    <p class="aside"><b>Quit</b> closes the icon and leaves the server running.</p>
+  </div>
+</section>
+
+<section class="wrap part" id="limits" aria-labelledby="limits-title">
+  <div class="lead">
+    <h2 id="limits-title">Before you install it</h2>
+  </div>
+  <div class="body limits">
+    <div class="hides">
+      <div>
+        <h3>Windows 11 hides new icons</h3>
+        <p>They start behind the <code>^</code> arrow. Drag yours next to the clock. Windows may hide it again after you update trayserve.</p>
+      </div>
+      <div class="drag" role="img" aria-label="The icon is dragged from the hidden icons panel to the taskbar, next to the clock">
+        <canvas class="wall"></canvas>
+        <div class="fly"><canvas width="16" height="16" data-icon="neutral" data-dot="ok"></canvas></div>
+        <svg viewBox="0 0 120 96" aria-hidden="true"><path d="M6 20H74Q94 20 94 40V76M86 68l8 9 8-9"/></svg>
+        <div class="strip"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 8l4-4 4 4"/></svg><i></i><canvas width="16" height="16" data-icon="neutral" data-dot="ok"></canvas><span>10:24</span></div>
+      </div>
+    </div>
+    <div>
+      <h3>The program is not signed</h3>
+      <p>If you download the <code>.exe</code> with a browser, SmartScreen may warn you. An antivirus may flag it by mistake.</p>
+    </div>
+    <div>
+      <h3>Windows only</h3>
+      <p>64-bit, tested on Windows 11. On macOS and Linux the npm command prints a notice and exits without an error, so it won’t break your scripts.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer id="foot">
+  <canvas class="wall" aria-hidden="true"></canvas>
+  <div class="wrap s-desk">
+    <div class="links">
+      <span>trayserve, MIT license</span>
+      <nav aria-label="Links">
+        <a href="https://github.com/gvastethecreator/trayserve#readme">Documentation</a>
+        <a href="https://github.com/gvastethecreator/trayserve">Source</a>
+        <a href="https://github.com/gvastethecreator/trayserve/releases/latest">Latest release</a>
+        <a href="https://www.npmjs.com/package/trayserve">npm</a>
+      </nav>
+    </div>
+    <p class="sr">How it works: when a server stops answering, its dot turns red. Hover to see which one, right-click to restart it, and click to open it.</p>
+    <p class="say" aria-hidden="true"></p>
+  </div>
+  <div class="wrap" id="stills" aria-hidden="true" hidden></div>
+  <div class="s-bar"><div class="wrap"><button type="button" id="pause" aria-label="Pause or play the animation">Pause</button></div></div>
+</footer>
+</body>
+</html>
