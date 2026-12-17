@@ -99,8 +99,16 @@ fn stop_only_ends_what_this_icon_started() {
         std::fs::write(&record, text).unwrap();
         assert!(Child::recall(&record).is_none(), "{text}");
     }
-    drop(other);
+    // Closed only on request, and only while that number still listens on the port.
+    let pid = other.0.id();
+    assert!(
+        proc::foreign(port)
+            .is_some_and(|(p, name)| p == pid && name.eq_ignore_ascii_case("node.exe"))
+    );
+    assert!(proc::kill_listener(free_port(), pid).is_err());
+    proc::kill_listener(port, pid).unwrap();
     wait(port, false);
+    drop(other);
 
     // Started by this icon, which then closes and opens again: still its own.
     Child::spawn(&start, &dir).unwrap().save(&record);

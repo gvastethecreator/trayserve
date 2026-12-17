@@ -18,7 +18,7 @@ npx trayserve                                # shows the icon
 
 To show the icon every time you work, chain it: `"dev": "trayserve && vite"`. Running it twice is fine, and on macOS and Linux it prints a notice and exits without an error.
 
-To show it when Windows starts: `npx trayserve --autostart on`. Run `npx trayserve --autostart off` before you delete or move the project.
+To show it when Windows starts, check **Show when Windows starts** in its menu, or run `npx trayserve --autostart on`. It is off by default. Turn it off before you delete or move the project.
 
 ### Projects without npm
 
@@ -72,6 +72,7 @@ A server that stops answering turns red. One that has never answered is gray, un
 - **Stop only closes the server this icon started**, with the processes that server created. The icon remembers it, even if you close the icon and open it again.
 - If something else is using the port, like a server you started in a terminal, it touches nothing and tells you which process it is. The same happens if your `start` command launches the server and then ends: the icon can no longer recognize it, so close that server yourself.
 - **Start and Restart never open a second copy** while the first one is still running.
+- If another process is using the port, the menu offers **Close node.exe (PID 1234)…**, with that process's name and number. It asks first, then closes that process and the processes it created.
 - **Quit** closes the icon and leaves the server running.
 
 ## Good to know
@@ -81,13 +82,13 @@ A server that stops answering turns red. One that has never answered is gray, un
 - **Windows 11 hides new icons** behind the `^` arrow. Drag it next to the clock. Windows may hide it again after you update trayserve.
 - **The program is not signed.** If you download the `.exe` with a browser, Windows SmartScreen may warn you. An antivirus may flag it by mistake.
 - The program runs from `%LOCALAPPDATA%\trayserve\<version>`, one copy for all your projects, so it never blocks an `npm install`.
-- The menu and the tooltip are in Spanish when Windows is in Spanish, and in English otherwise.
+- The menu, the tooltip and the messages are in English.
 
-**Update:** update the package, quit the icon and run `npx trayserve` again. If it starts with Windows, also run `npx trayserve --autostart on` again.
+**Update:** update the package, quit the icon and run `npx trayserve` again. If it starts with Windows, the icon moves that entry to the new version by itself.
 
 **Remove:**
 
-1. Run `npx trayserve --autostart off`, before you delete the project.
+1. Uncheck **Show when Windows starts** in the menu, or run `npx trayserve --autostart off`, before you delete the project.
 2. Stop the server if the icon started it, and quit the icon.
 3. Take `trayserve &&` out of your `package.json` scripts.
 4. Uninstall the package and delete `tray/`.

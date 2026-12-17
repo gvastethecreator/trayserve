@@ -1,7 +1,7 @@
 //! The start-with-Windows entry is written under a test id and removed again.
 use std::path::Path;
 use std::process::Command;
-use trayserve::proc::{autostart_off, autostart_on};
+use trayserve::proc::{autostart_is_on, autostart_off, autostart_on, autostart_refresh};
 
 #[test]
 fn run_entry_round_trips() {
@@ -25,6 +25,20 @@ fn run_entry_round_trips() {
         let want = format!(r#""C:\x y\trayserve.exe" --startup {config}"#);
         assert!(out.contains(&want), "{out}");
     };
+    on();
+    assert!(autostart_is_on(Path::new(&config)));
+    // After an update the entry names the old exe: opening the icon points it at the new one.
+    let new = Path::new(r"C:\x y\0.1.1\trayserve.exe");
+    autostart_refresh(&id, new, Path::new(&config)).unwrap();
+    let out = String::from_utf8_lossy(&query().stdout).into_owned();
+    assert!(
+        out.contains(r#""C:\x y\0.1.1\trayserve.exe" --startup"#),
+        "{out}"
+    );
+    autostart_off(Some(&id), Path::new("y")).unwrap();
+    assert!(!autostart_is_on(Path::new(&config)));
+    autostart_refresh(&id, exe, Path::new(&config)).unwrap();
+    assert!(!query().status.success(), "refresh never adds an entry");
     on();
     autostart_off(Some(&id), Path::new("y")).unwrap();
     assert!(!query().status.success(), "removed by its id");

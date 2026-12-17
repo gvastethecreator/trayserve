@@ -66,7 +66,7 @@ Check (Until { [W]::HasIcon($h) }) 'icon is in the tray'
 [W]::PostMessage($h, [W]::RegisterWindowMessage('TaskbarCreated'), [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
 Check ($gone -and (Until { [W]::HasIcon($h) })) 'icon removed, then restored by TaskbarCreated'
 
-# 3. Menu commands (Start 2, Restart 3, Stop 4, Quit 5) against a server the icon starts itself.
+# 3. Menu commands (Start 2, Restart 3, Stop 4, Quit 5, Show when Windows starts 7) against a server the icon starts itself.
 function CfgC($port) { Cfg 'c.toml' "url = 'http://127.0.0.1:$port/'`nicon = 'icon.ico'`nid = 'smoke-c'`ninterval = 5`ncwd = '$work'`nstart = ['$cmdfile', '$port']`nautostart = true" }
 $c = CfgC $p2
 # Quit, not kill: the icon of a killed program stays in the tray until the mouse passes over it.
@@ -84,6 +84,10 @@ Check ((Until { Listening $p3 } 20) -and -not (Listening $p2)) 'an edited tray.t
 [W]::Drop($hc); Check (Until { [W]::HasIcon($hc) } 20) 'an icon missing from the tray comes back at the next check'
 $server = (Get-NetTCPConnection -State Listen -LocalPort $p3).OwningProcess
 & $cmd 2; Start-Sleep 2; Check ((Get-NetTCPConnection -State Listen -LocalPort $p3).OwningProcess -eq $server) 'Start leaves a running server alone'
+$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+function AtLogon { [bool](Get-ItemProperty $run -Name 'trayserve:smoke-c' -ErrorAction SilentlyContinue) }
+& $cmd 7; Check (Until { AtLogon } 5) 'Show when Windows starts adds the entry'
+& $cmd 7; Check (Until { -not (AtLogon) } 5) 'unchecking it removes the entry'
 & $cmd 5; Check (Until { $pc.HasExited }) 'Quit closed the icon'
 Check (Listening $p3) 'closing the icon left the server running'
 $pc = Show $c; Check (Until { (Win 'smoke-c') -ne 0 }) 'the icon opened again'; $hc = Win 'smoke-c'
@@ -95,6 +99,7 @@ $gone = Start-Process $exe "--startup `"$tray\gone.toml`"" -PassThru
 Check ($gone.WaitForExit(5000) -and $gone.ExitCode -eq 0) '--startup without its file exits without a word'
 
 # cleanup: nothing may stay running
+Remove-ItemProperty $run -Name 'trayserve:smoke-c' -ErrorAction SilentlyContinue
 foreach ($p in @($pa, $pb, $pc, $gone)) { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } }
 Get-NetTCPConnection -State Listen -LocalPort $p2, $p3 -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }
 Check (-not (Get-Process trayserve -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$work*" })) 'no tray process left'

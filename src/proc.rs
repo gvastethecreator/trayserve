@@ -1,9 +1,9 @@
 //! Starting and stopping the server, and the "start with Windows" entry.
 //!
 //! Stop only ends what this icon started. The icon remembers it in a small file, so that closing
-//! and opening the icon again does not lose it.
+//! and opening the icon again does not lose it. Another process on the port is only closed by
+//! `kill_listener`, which the menu offers by name and after a confirmation.
 
-use crate::lang::t;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use windows_sys::Win32::Foundation::{
@@ -24,8 +24,8 @@ use windows_sys::Win32::System::Registry::{
 };
 use windows_sys::Win32::System::Threading::{
     CREATE_NO_WINDOW, CreateProcessW, GetExitCodeProcess, GetProcessTimes, OpenProcess,
-    PROCESS_INFORMATION, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, STARTUPINFOW,
-    TerminateProcess,
+    PROCESS_INFORMATION, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
+    QueryFullProcessImageNameW, STARTUPINFOW, TerminateProcess,
 };
 
 pub fn wide(s: &str) -> Vec<u16> {
@@ -157,11 +157,7 @@ impl Child {
     pub fn spawn(start: &[String], cwd: &Path) -> Result<Child, String> {
         let exe = resolve_exe(cwd, &start[0]);
         if !exe.is_file() {
-            return Err(format!(
-                "{} {}",
-                t("not found:", "no existe"),
-                exe.display()
-            ));
+            return Err(format!("not found: {}", exe.display()));
         }
         let mut args = start.to_vec();
         args[0] = exe.display().to_string();
@@ -201,8 +197,7 @@ impl Child {
         };
         if ok == 0 {
             return Err(format!(
-                "{} {}: {}",
-                t("could not start", "no se pudo iniciar"),
+                "could not start {}: {}",
                 exe.display(),
                 std::io::Error::last_os_error()
             ));
@@ -403,13 +398,7 @@ pub enum Stop {
 pub fn taken(port: u16) -> Option<String> {
     let pid = *listeners(port).first()?;
     Some(format!(
-        "{} {port} {} {pid}{}",
-        t("Port", "El puerto"),
-        t("is used by process", "lo usa el proceso"),
-        t(
-            ", which this icon did not start. Nothing was touched.",
-            ", que este ícono no arrancó. No toqué nada."
-        )
+        "Port {port} is used by process {pid}, which this icon did not start. Nothing was touched."
     ))
 }
 
@@ -428,16 +417,62 @@ pub fn stop(child: &mut Option<Child>, record: &Path, port: u16) -> Stop {
         }
         let pid = c.pid;
         if c.exited().is_none() {
-            return Stop::Refused(format!(
-                "{} {pid}.",
-                t("Could not stop process", "No pude detener el proceso")
-            ));
+            return Stop::Refused(format!("Could not stop process {pid}."));
         }
         *child = None;
         let _ = std::fs::remove_file(record);
         return Stop::Killed(pid);
     }
     taken(port).map_or(Stop::Nothing, Stop::Refused)
+}
+
+/// The program file name of `pid`, such as `node.exe`.
+fn image_name(pid: u32) -> Option<String> {
+    // SAFETY: query-only handle, closed right after; `buf` is as long as announced.
+    unsafe {
+        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if h.is_null() {
+            return None;
+        }
+        let mut buf = [0u16; 1024];
+        let mut len = buf.len() as u32;
+        let ok = QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, buf.as_mut_ptr(), &mut len);
+        CloseHandle(h);
+        if ok == 0 {
+            return None;
+        }
+        let path = PathBuf::from(from_wide(&buf[..len as usize]));
+        path.file_name()?.to_str().map(String::from)
+    }
+}
+
+/// A process this icon did not start that listens on `port`: its PID and program name. PIDs 0
+/// and 4 are Windows itself (`http.sys` servers show as 4) and never offered.
+pub fn foreign(port: u16) -> Option<(u32, String)> {
+    let pid = *listeners(port).iter().find(|p| **p > 4)?;
+    Some((pid, image_name(pid).unwrap_or_else(|| "process".into())))
+}
+
+/// Ends `pid` and the processes it created, only if it still listens on `port`: between the menu
+/// and the click its number may have gone to another process.
+pub fn kill_listener(port: u16, pid: u32) -> Result<(), String> {
+    let gone = || format!("Process {pid} no longer listens on port {port}.");
+    if !listeners(port).contains(&pid) {
+        return Err(gone());
+    }
+    let cannot = format!("Could not close process {pid}.");
+    let p = Proc::open(pid).ok_or_else(|| cannot.clone())?;
+    if !listeners(port).contains(&pid) {
+        return Err(gone());
+    }
+    kill_tree(&p, pid);
+    for _ in 0..50 {
+        if p.exited().is_some() {
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    Err(cannot)
 }
 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -447,11 +482,7 @@ const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 pub fn autostart_on(id: &str, exe: &Path, config: &Path) -> Result<(), String> {
     autostart_off(None, config)?;
     let (key, name) = (wide(RUN_KEY), wide(&format!("trayserve:{id}")));
-    let cmd = wide(&quote_args(&[
-        exe.display().to_string(),
-        "--startup".into(),
-        config.display().to_string(),
-    ]));
+    let cmd = wide(&startup_cmd(exe, config));
     // SAFETY: NUL terminated strings; the size counts bytes including the final NUL.
     registry(unsafe {
         RegSetKeyValueW(
@@ -469,8 +500,53 @@ pub fn autostart_on(id: &str, exe: &Path, config: &Path) -> Result<(), String> {
 /// be gone or broken, and then nobody can tell its id.
 pub fn autostart_off(id: Option<&str>, config: &Path) -> Result<(), String> {
     let key = wide(RUN_KEY);
-    let ours = format!(" {}", quote_args(&[config.display().to_string()])).to_ascii_lowercase();
     let mut names: Vec<String> = id.iter().map(|id| format!("trayserve:{id}")).collect();
+    names.extend(entries(config).into_iter().map(|(name, _)| name));
+    for name in names {
+        // SAFETY: NUL terminated strings.
+        let r =
+            unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, key.as_ptr(), wide(&name).as_ptr()) };
+        // Removing what is not there is fine.
+        if r != ERROR_FILE_NOT_FOUND {
+            registry(r)?;
+        }
+    }
+    Ok(())
+}
+
+/// Whether `config` has a start-with-Windows entry.
+pub fn autostart_is_on(config: &Path) -> bool {
+    !entries(config).is_empty()
+}
+
+/// Points the entry of `config`, if there is one, at `exe` and `id`. After an update the entry
+/// still names the old version's folder: the icon fixes it when it opens.
+pub fn autostart_refresh(id: &str, exe: &Path, config: &Path) -> Result<(), String> {
+    let want = (format!("trayserve:{id}"), startup_cmd(exe, config));
+    match entries(config).as_slice() {
+        [] => Ok(()),
+        [(name, cmd)]
+            if name.eq_ignore_ascii_case(&want.0) && cmd.eq_ignore_ascii_case(&want.1) =>
+        {
+            Ok(())
+        }
+        _ => autostart_on(id, exe, config),
+    }
+}
+
+fn startup_cmd(exe: &Path, config: &Path) -> String {
+    quote_args(&[
+        exe.display().to_string(),
+        "--startup".into(),
+        config.display().to_string(),
+    ])
+}
+
+/// The trayserve entries (name, command) that open `config`.
+fn entries(config: &Path) -> Vec<(String, String)> {
+    let key = wide(RUN_KEY);
+    let ours = format!(" {}", quote_args(&[config.display().to_string()])).to_ascii_lowercase();
+    let mut found = Vec::new();
     // SAFETY: the buffers are as long as announced and the key is closed at the end.
     unsafe {
         let mut run = std::ptr::null_mut();
@@ -497,24 +573,16 @@ pub fn autostart_off(id: Option<&str>, config: &Path) -> Result<(), String> {
                     break;
                 }
                 let name = from_wide(&name[..name_len as usize]);
-                let cmd = from_wide(&data[..bytes as usize / 2]).to_ascii_lowercase();
-                if name.starts_with("trayserve:") && cmd.trim_end_matches('\0').ends_with(&ours) {
-                    names.push(name);
+                let cmd = from_wide(&data[..bytes as usize / 2]);
+                let cmd = cmd.trim_end_matches('\0');
+                if name.starts_with("trayserve:") && cmd.to_ascii_lowercase().ends_with(&ours) {
+                    found.push((name, cmd.to_string()));
                 }
             }
             RegCloseKey(run);
         }
     }
-    for name in names {
-        // SAFETY: NUL terminated strings.
-        let r =
-            unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, key.as_ptr(), wide(&name).as_ptr()) };
-        // Removing what is not there is fine.
-        if r != ERROR_FILE_NOT_FOUND {
-            registry(r)?;
-        }
-    }
-    Ok(())
+    found
 }
 
 fn registry(r: u32) -> Result<(), String> {

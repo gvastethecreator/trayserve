@@ -1,6 +1,6 @@
 [package]
 name = "trayserve"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.100"
 publish = false
@@ -19,7 +19,6 @@ path = "src/main.rs"
 [dependencies]
 windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
-    "Win32_Globalization",
     "Win32_Graphics_Gdi",
     "Win32_NetworkManagement_IpHelper",
     "Win32_Networking_WinSock",

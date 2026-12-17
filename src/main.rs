@@ -8,12 +8,11 @@
 
 use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
-use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
 use trayserve::config::{self, Config};
-use trayserve::lang::{self, t};
 use trayserve::proc::{self, Child, Stop, wide};
 use trayserve::status::{self, Phase};
 use trayserve::{icon, shell};
@@ -35,17 +34,28 @@ const START: usize = 2;
 const RESTART: usize = 3;
 const STOP: usize = 4;
 const QUIT: usize = 5;
+const KILL: usize = 6;
+const AT_LOGON: usize = 7;
 
 enum Cmd {
     Start,
     Restart,
     Stop,
+    Kill(u32),
 }
 
 struct Ctx {
     cfg: Mutex<Config>,
+    path: PathBuf,
     tx: Mutex<Sender<Cmd>>,
 }
+
+/// What the menu needs from the worker: whether the server answers, and whether a server this
+/// icon started is still running.
+static UP: AtomicBool = AtomicBool::new(false);
+static OURS: AtomicBool = AtomicBool::new(false);
+/// The other process the open menu offers to close: PID and program name.
+static FOREIGN: Mutex<Option<(u32, String)>> = Mutex::new(None);
 
 /// What the icon shows now; kept so `TaskbarCreated` can put it back.
 struct Shown {
@@ -161,37 +171,69 @@ fn open_url(url: &str) {
     };
 }
 
-fn menu(h: HWND, cfg: &Config) {
+fn menu(h: HWND, cfg: &Config, path: &Path) {
+    let (up, ours) = (UP.load(Relaxed), OURS.load(Relaxed));
+    // While this icon's server runs, whatever listens is its own: Stop handles it.
+    let foreign = if ours {
+        None
+    } else {
+        proc::foreign(cfg.health.port)
+    };
+    let gray = |off: bool| if off { MF_GRAYED } else { 0 };
     // SAFETY: a popup menu built, shown and destroyed on the window's own thread.
     unsafe {
         let m = CreatePopupMenu();
         let item = |id: usize, text: &str, flags: u32| {
             AppendMenuW(m, MF_STRING | flags, id, wide(text).as_ptr())
         };
-        item(OPEN, &format!("{} {}", t("Open", "Abrir"), cfg.name), 0);
-        if !cfg.start.is_empty() {
+        item(OPEN, &format!("Open {}", cfg.name), 0);
+        if !cfg.start.is_empty() || foreign.is_some() {
             AppendMenuW(m, MF_SEPARATOR, 0, null());
-            item(START, t("Start", "Iniciar"), 0);
-            item(RESTART, t("Restart", "Reiniciar"), 0);
-            item(STOP, t("Stop", "Detener"), 0);
-            let cmd: String = cfg.start.join(" ").chars().take(90).collect();
-            item(0, &format!("{} {cmd}", t("Runs:", "Ejecuta:")), MF_GRAYED);
         }
+        if !cfg.start.is_empty() {
+            item(START, "Start", gray(up || ours));
+            item(RESTART, "Restart", gray(!ours));
+            item(STOP, "Stop", gray(!ours));
+        }
+        if let Some((pid, name)) = &foreign {
+            item(KILL, &format!("Close {name} (PID {pid})…"), 0);
+        }
+        if !cfg.start.is_empty() {
+            let cmd: String = cfg.start.join(" ").chars().take(90).collect();
+            item(0, &format!("Runs: {cmd}"), MF_GRAYED);
+        }
+        *FOREIGN.lock().unwrap() = foreign;
         AppendMenuW(m, MF_SEPARATOR, 0, null());
+        let on = proc::autostart_is_on(path);
         item(
-            QUIT,
-            t(
-                "Quit (the server keeps running)",
-                "Salir (el servidor sigue)",
-            ),
-            0,
+            AT_LOGON,
+            "Show when Windows starts",
+            if on { MF_CHECKED } else { 0 },
         );
+        AppendMenuW(m, MF_SEPARATOR, 0, null());
+        item(QUIT, "Quit (the server keeps running)", 0);
         let mut p = POINT { x: 0, y: 0 };
         GetCursorPos(&mut p);
         SetForegroundWindow(h);
         TrackPopupMenu(m, TPM_RIGHTBUTTON, p.x, p.y, 0, h, null());
         PostMessageW(h, WM_NULL, 0, 0);
         DestroyMenu(m);
+    }
+}
+
+/// Asks before closing a process this icon did not start. No is the default button.
+fn confirm_kill(h: HWND, cfg: &Config, pid: u32, name: &str) -> bool {
+    let text = format!(
+        "Close {name} (PID {pid})?\n\nThis icon did not start it: it may be a server you opened in a terminal. The processes it created close too."
+    );
+    // SAFETY: NUL terminated strings; the dialog runs its own message loop on this thread.
+    unsafe {
+        MessageBoxW(
+            h,
+            wide(&text).as_ptr(),
+            wide(&cfg.name).as_ptr(),
+            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
+        ) == IDYES
     }
 }
 
@@ -206,8 +248,8 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LR
                     }
                 }
                 WM_CONTEXTMENU => {
-                    if let Some(c) = cfg() {
-                        menu(h, &c)
+                    if let (Some(c), Some(x)) = (cfg(), CTX.get()) {
+                        menu(h, &c, &x.path)
                     }
                 }
                 _ => {}
@@ -229,6 +271,27 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LR
                 START => send(Cmd::Start),
                 RESTART => send(Cmd::Restart),
                 STOP => send(Cmd::Stop),
+                KILL => {
+                    let foreign = FOREIGN.lock().unwrap().take();
+                    if let (Some((pid, name)), Some(c)) = (foreign, cfg())
+                        && confirm_kill(h, &c, pid, &name)
+                    {
+                        send(Cmd::Kill(pid))
+                    }
+                }
+                AT_LOGON => {
+                    if let (Some(c), Some(x)) = (cfg(), CTX.get()) {
+                        let r = if proc::autostart_is_on(&x.path) {
+                            proc::autostart_off(Some(&c.id), &x.path)
+                        } else {
+                            let exe = std::env::current_exe().unwrap_or_default();
+                            proc::autostart_on(&c.id, &exe, &x.path)
+                        };
+                        if let Err(e) = r {
+                            balloon(h, &c, &e);
+                        }
+                    }
+                }
                 QUIT => {
                     unsafe { DestroyWindow(h) };
                 }
@@ -279,6 +342,9 @@ impl Worker {
     }
 
     fn set(&mut self, p: Phase) {
+        UP.store(matches!(p, Phase::Up(_)), Relaxed);
+        let ours = self.child.as_ref().is_some_and(|c| c.exited().is_none());
+        OURS.store(ours, Relaxed);
         self.phase = p;
         show(self.h(), &self.cfg, &self.phase);
     }
@@ -327,13 +393,10 @@ impl Worker {
                 .filter(|c| *c != 0);
             if let Some(c) = code {
                 self.starting_until = None;
-                self.failed = Some(format!(
-                    "{} {c}",
-                    t("ended with code", "terminó con código")
-                ));
+                self.failed = Some(format!("ended with code {c}"));
             } else if Instant::now() > until {
                 self.starting_until = None;
-                self.failed = Some(t("did not start in 60 s", "no arrancó en 60 s").into());
+                self.failed = Some("did not start in 60 s".into());
             } else {
                 return self.set(Phase::Starting);
             }
@@ -364,19 +427,14 @@ impl Worker {
             return;
         }
         if status::probe(&self.cfg.health).is_some_and(|p| (200..300).contains(&p.code)) {
-            self.say(t("It is already responding.", "Ya responde."));
+            self.say("It is already responding.");
             return self.poll();
         }
         let running = self.child.as_ref().filter(|c| c.exited().is_none());
         let why = match running {
             Some(c) => Some(format!(
-                "{} {}. {}",
-                t(
-                    "It was already started and still runs: process",
-                    "Ya se inició y sigue en marcha: proceso"
-                ),
-                c.pid,
-                t("Use Restart or Stop.", "Usa Reiniciar o Detener.")
+                "It was already started and still runs: process {}. Use Restart or Stop.",
+                c.pid
             )),
             None => proc::taken(self.cfg.health.port),
         };
@@ -413,11 +471,7 @@ impl Worker {
             }
             Stop::Nothing => {
                 self.say(&format!(
-                    "{} {}.",
-                    t(
-                        "Nothing is listening on port",
-                        "No hay nada escuchando en el puerto"
-                    ),
+                    "Nothing is listening on port {}.",
                     self.cfg.health.port
                 ));
                 self.poll();
@@ -426,6 +480,22 @@ impl Worker {
             Stop::Refused(why) => {
                 self.say(&why);
                 false
+            }
+        }
+    }
+
+    /// Closes a process this icon did not start, after the user confirmed it by name.
+    fn kill(&mut self, pid: u32) {
+        match proc::kill_listener(self.cfg.health.port, pid) {
+            Ok(()) => {
+                self.stopped = true;
+                self.starting_until = None;
+                self.failed = None;
+                self.set(Phase::Stopped);
+            }
+            Err(why) => {
+                self.say(&why);
+                self.poll();
             }
         }
     }
@@ -477,6 +547,7 @@ fn worker(hwnd: usize, cfg: Config, path: PathBuf, rx: Receiver<Cmd>) {
                 w.stop();
             }
             Ok(Cmd::Restart) => w.restart(),
+            Ok(Cmd::Kill(pid)) => w.kill(pid),
             Err(RecvTimeoutError::Timeout) => w.poll(),
             Err(RecvTimeoutError::Disconnected) => return,
         }
@@ -557,7 +628,6 @@ fn check(path: &Path) -> i32 {
 }
 
 fn main() {
-    lang::detect();
     let mut args = std::env::args().skip(1);
     let first = args.next();
     match first.as_deref() {
@@ -602,6 +672,9 @@ fn main() {
         if GetLastError() == ERROR_ALREADY_EXISTS {
             return;
         }
+        // After an update the start-with-Windows entry still names the old version.
+        let exe = std::env::current_exe().unwrap_or_default();
+        let _ = proc::autostart_refresh(&cfg.id, &exe, &path);
         TASKBAR.store(
             RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()),
             Relaxed,
@@ -631,6 +704,7 @@ fn main() {
         let (tx, rx) = channel();
         let _ = CTX.set(Ctx {
             cfg: Mutex::new(cfg.clone()),
+            path: path.clone(),
             tx: Mutex::new(tx),
         });
         show(h, &cfg, &Phase::Unknown);

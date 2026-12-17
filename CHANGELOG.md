@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1
+
+- The menu can close a process this icon did not start that is using the port, such as a server you opened in a terminal. It names the process and asks first. Stop still closes only the server this icon started.
+- "Show when Windows starts" in the menu turns the start-with-Windows entry on and off. Off by default.
+- After an update, the icon points its start-with-Windows entry at the new version by itself.
+- Start, Restart and Stop are grayed out when they would do nothing.
+- The menu, the tooltip and the messages are in English only. The Spanish texts are gone.
+
 ## 0.1.0
 
 First release.

@@ -1,6 +1,6 @@
 {
   "name": "trayserve",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A tiny Windows tray icon for your project's local server: status at a glance, one click to open it",
   "keywords": ["windows", "tray", "systray", "localhost", "dev-server", "status"],
   "license": "MIT",

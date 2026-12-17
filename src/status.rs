@@ -5,7 +5,6 @@
 //! `lines` (more lines). Everything else is ignored.
 
 use crate::config::Url;
-use crate::lang::t;
 use std::io::{Read, Write};
 use std::net::{Ipv6Addr, SocketAddr, TcpStream};
 use std::time::{Duration, Instant};
@@ -326,16 +325,16 @@ pub fn dot(p: &Phase) -> Dot {
 /// The state in words, so it never depends on colour alone.
 pub fn word(p: &Phase) -> &'static str {
     match p {
-        Phase::Unknown => t("no data", "sin datos"),
-        Phase::Starting => t("starting…", "iniciando…"),
-        Phase::Stopped => t("stopped", "detenido"),
-        Phase::Down { .. } => t("not responding", "no responde"),
+        Phase::Unknown => "no data",
+        Phase::Starting => "starting…",
+        Phase::Stopped => "stopped",
+        Phase::Down { .. } => "not responding",
         Phase::Up(r) => match r.level {
-            Some(Level::Ok) => t("ok", "bien"),
-            Some(Level::Warn) => t("warning", "atención"),
-            Some(Level::Fail) => t("failing", "falla"),
-            Some(Level::Unknown) => t("no data", "sin datos"),
-            None => t("responding", "responde"),
+            Some(Level::Ok) => "ok",
+            Some(Level::Warn) => "warning",
+            Some(Level::Fail) => "failing",
+            Some(Level::Unknown) => "no data",
+            None => "responding",
         },
     }
 }
