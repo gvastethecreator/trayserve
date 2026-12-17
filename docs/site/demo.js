@@ -40,8 +40,9 @@
   };
 
   /** The program's menu, top to bottom. `null` is a line. */
-  const menuTexts = (name, start) => [
-    `Open ${name}`, null, "Start", "Restart", "Stop", `Runs: ${start}`, null, "Quit (the server keeps running)",
+  const menuTexts = (name, start, login) => [
+    `Open ${name}`, null, "Start", "Restart", "Stop", `Runs: ${start}`, null,
+    `${login ? "✓ " : ""}Show when Windows starts`, null, "Quit (the server keeps running)",
   ];
   globalThis.trayDemo = { json, PAGES, menuTexts };
 
@@ -136,6 +137,11 @@
   function restart(s) {
     stop(s);
     start(s);
+  }
+
+  function login(s) {
+    s.login = !s.login;
+    say(s, s.login ? "It will show when Windows starts." : "It will not show when Windows starts.");
   }
 
   function quit(s) {
@@ -315,8 +321,8 @@
           run(s);
         },
       });
-    const runs = [open, null, start, restart, stop, null, null, quit];
-    menu.replaceChildren(...menuTexts(s.name, s.start).map((text, i) => (text ? item(text, runs[i]) : el("hr"))));
+    const runs = [open, null, start, restart, stop, null, null, login, null, quit];
+    menu.replaceChildren(...menuTexts(s.name, s.start, s.login).map((text, i) => (text ? item(text, runs[i]) : el("hr"))));
     menu.setAttribute("aria-label", s.name);
     menu.hidden = false;
     balloon.hidden = true;

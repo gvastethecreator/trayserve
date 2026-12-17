@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>trayserve: a Windows tray icon for your local server</title>
-<meta name="description" content="A 350 KB Windows tray icon that shows if your local server is running. Hover to see how it is, click to open it, right-click to start, restart or stop it.">
+<title>trayserve: a tray icon for your local server</title>
+<meta name="description" content="A tiny tray icon for Windows, with macOS and Linux in preview, that shows if your local server is running. Hover to see how it is, click to open it, right-click to start, restart or stop it.">
 <link rel="canonical" href="https://gvastethecreator.github.io/trayserve/">
 <link rel="icon" href="site/favicon.png" type="image/png" sizes="32x32">
 <meta name="theme-color" content="#111111">
 <meta name="color-scheme" content="dark">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="trayserve">
-<meta property="og:title" content="trayserve: a Windows tray icon for your local server">
-<meta property="og:description" content="Hover to see how it is, click to open it, right-click to start, restart or stop it. 350 KB, no dependencies.">
+<meta property="og:title" content="trayserve: a tray icon for your local server">
+<meta property="og:description" content="Hover to see how it is, click to open it, right-click to start, restart or stop it. 350 KB on Windows, no dependencies.">
 <meta property="og:url" content="https://gvastethecreator.github.io/trayserve/">
 <meta property="og:image" content="https://gvastethecreator.github.io/trayserve/site/og.png">
 <meta property="og:image:type" content="image/png">
@@ -46,8 +46,8 @@
   <div class="wrap room">
     <div class="pitch">
       <h1 id="title">Which local server is running? <span>Look next to the clock.</span></h1>
-      <p>trayserve is a tray icon for Windows, one per project. Its dot shows how your server is doing. Hover to read why, click to open it, right-click to start or stop it.</p>
-      <p class="facts">One 350 KB program. No dependencies.</p>
+      <p>trayserve is a tray icon for Windows, macOS and Linux, one per project. Its dot shows how your server is doing. Hover to read why, click to open it, right-click to start or stop it.</p>
+      <p class="facts">One small program, 350 KB on Windows. No dependencies.</p>
       <div class="cmd" id="hero-install" hidden><code></code><button type="button" data-copy="install">Copy</button></div>
     </div>
 
@@ -184,8 +184,8 @@ start  = ["npm", "run", "dev"]</code></pre>
       <p>If you download the <code>.exe</code> with a browser, SmartScreen may warn you. An antivirus may flag it by mistake.</p>
     </div>
     <div>
-      <h3>Windows only</h3>
-      <p>64-bit, tested on Windows 11. On macOS and Linux the npm command prints a notice and exits without an error, so it won’t break your scripts.</p>
+      <h3>macOS and Linux are a preview</h3>
+      <p>Windows is 64-bit and tested on Windows 11. macOS and Linux are built and tested on GitHub, but nobody has tried the icon on a real desktop yet. On Linux, GNOME needs the AppIndicator extension.</p>
     </div>
   </div>
 </section>
