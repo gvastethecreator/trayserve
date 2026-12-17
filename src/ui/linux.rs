@@ -5,6 +5,8 @@ use crate::app::{self, Action, Item};
 use ksni::blocking::{Handle, TrayMethods};
 use ksni::menu::{CheckmarkItem, StandardItem, SubMenu};
 use ksni::{Icon, MenuItem, ToolTip};
+use std::io::{self, Write};
+use std::os::fd::AsRawFd;
 use std::path::Path;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
@@ -191,8 +193,27 @@ pub fn own_icon(size: usize) -> Vec<u8> {
 }
 
 pub fn report_startup(status: &str) {
-    if std::env::var_os("TRAYSERVE_REPORT_STARTUP").as_deref() == Some("1".as_ref()) {
-        println!("{status}");
+    if std::env::var_os("TRAYSERVE_REPORT_STARTUP").as_deref() != Some("1".as_ref()) {
+        return;
+    }
+    let null = std::fs::File::options()
+        .write(true)
+        .open("/dev/null")
+        .unwrap_or_else(|e| fail(&format!("could not open /dev/null: {e}")));
+    let mut stdout = io::stdout().lock();
+    if writeln!(stdout, "{status}")
+        .and_then(|()| stdout.flush())
+        .is_err()
+    {
+        std::process::exit(1);
+    }
+    for fd in [libc::STDOUT_FILENO, libc::STDERR_FILENO] {
+        // SAFETY: null owns an open descriptor and the launcher closes its pipes after the status.
+        while unsafe { libc::dup2(null.as_raw_fd(), fd) } == -1 {
+            if io::Error::last_os_error().kind() != io::ErrorKind::Interrupted {
+                std::process::exit(1);
+            }
+        }
     }
 }
 
