@@ -190,6 +190,12 @@ pub fn own_icon(size: usize) -> Vec<u8> {
     trayserve::icon::draw_base(size)
 }
 
+pub fn report_startup(status: &str) {
+    if std::env::var_os("TRAYSERVE_REPORT_STARTUP").as_deref() == Some("1".as_ref()) {
+        println!("{status}");
+    }
+}
+
 /// Shows the icon in its first state, calls `started` and waits until Quit.
 pub fn run(cfg: &Config, started: impl FnOnce()) {
     let mut tray = Tray {
@@ -201,11 +207,12 @@ pub fn run(cfg: &Config, started: impl FnOnce()) {
     tray.set(cfg, &Phase::Unknown);
     let handle = tray.spawn().unwrap_or_else(|e| {
         fail(&format!(
-            "no system tray to show the icon in ({e}). On GNOME, install the AppIndicator extension."
+            "could not show the icon in the system tray ({e}). On GNOME, install the AppIndicator extension."
         ))
     });
     let _ = MAIN.set(std::thread::current());
     let _ = HANDLE.set(handle);
+    report_startup("ready");
     started();
     while !QUIT.load(Relaxed) {
         std::thread::park();

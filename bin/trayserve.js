@@ -178,20 +178,54 @@ function autostart(mode, arg) {
   say(`showing the icon when you sign in is ${mode}`);
 }
 
+function showLinux(exe, file) {
+  const child = spawn(exe, [file], {
+    cwd: dirname(exe),
+    detached: true,
+    env: { ...process.env, TRAYSERVE_REPORT_STARTUP: "1" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const timeout = setTimeout(() => {
+    child.kill();
+    fail("timed out waiting for the system tray");
+  }, 30_000);
+  let stdout = "";
+  let stderr = "";
+  let started = false;
+  child.stdout.setEncoding("utf8").on("data", (text) => {
+    stdout += text;
+    if (stdout !== "ready\n" && stdout !== "already running\n") return;
+    started = true;
+    clearTimeout(timeout);
+    child.stdout.destroy();
+    child.stderr.destroy();
+    child.unref();
+    say(stdout === "ready\n" ? "icon shown in the system tray" : "an icon is already running");
+  });
+  child.stderr.setEncoding("utf8").on("data", (text) => { stderr += text; });
+  child.on("error", (e) => fail(e.message));
+  child.on("close", (code, signal) => {
+    if (started) return;
+    clearTimeout(timeout);
+    fail(stderr.trim().replace(/^trayserve: /, "") ||
+      `could not start the tray icon (${signal ?? `exit code ${code}`})`);
+  });
+}
+
 function show(arg) {
   const file = config(arg);
   const exe = program();
   const { code, why } = check(exe, file);
   if (code === 1) fail(why);
   if (code === 2) return say(why);
+  if (process.platform === "linux") return showLinux(exe, file);
   // Its own folder as working directory: otherwise the icon would keep the project folder locked.
   spawn(exe, [file], { cwd: dirname(exe), detached: true, stdio: "ignore" }).unref();
   const where = {
     win32: "next to the clock (Windows 11 hides new icons behind the ^ arrow)",
     darwin: "in the menu bar",
   };
-  const other = "in the system tray (GNOME needs the AppIndicator extension)";
-  say(`icon shown ${where[process.platform] ?? other}`);
+  say(`icon shown ${where[process.platform]}`);
 }
 
 const [first, ...rest] = process.argv.slice(2);

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- On Linux, the npm launcher waits for the icon to register with the system tray and reports the error if it cannot.
+
 ## 0.1.2
 
 - macOS and Linux, experimental: built and tested on GitHub, not yet tried on a real desktop. The icon lives in the macOS menu bar or in the Linux system tray (StatusNotifierItem; GNOME needs the AppIndicator extension), and can show when you sign in.

@@ -109,6 +109,8 @@ fn main() {
     }
     // One copy per server id.
     if !proc::claim(&cfg.id) {
+        #[cfg(target_os = "linux")]
+        ui::report_startup("already running");
         return;
     }
     // After an update the start-at-login entry still names the old version.
