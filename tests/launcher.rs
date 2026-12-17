@@ -21,8 +21,14 @@ fn launcher_reports_missing_tray_host() {
     }
 
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let scratch =
-        Scratch(std::env::temp_dir().join(format!("trayserve-launcher-{}", std::process::id())));
+    let path = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("trayserve-launcher-{}", std::process::id()));
+    match std::fs::remove_dir_all(&path) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => panic!("could not clear {}: {e}", path.display()),
+    }
+    let scratch = Scratch(path);
     let dir = &scratch.0;
     for folder in ["bin", "dist", "tray"] {
         std::fs::create_dir_all(dir.join(folder)).unwrap();
