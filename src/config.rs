@@ -319,7 +319,11 @@ mod tests {
     use super::*;
 
     fn dir() -> PathBuf {
-        PathBuf::from(r"C:\work\proj\tray")
+        PathBuf::from(if cfg!(windows) {
+            r"C:\work\proj\tray"
+        } else {
+            "/work/proj/tray"
+        })
     }
 
     #[test]
