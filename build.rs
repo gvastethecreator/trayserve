@@ -1,9 +1,12 @@
-//! Name, version, publisher, icon and manifest of the exe, as Task Manager and Settings show them.
+//! On Windows: name, version, publisher, icon and manifest of the exe, as Task Manager and Settings show them.
 fn main() {
+    println!("cargo:rerun-if-changed=build.rs");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
+        return;
+    }
     // Windows DLLs only from System32, not from the folder of the exe (it may be Downloads).
     println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
     println!("cargo:rerun-if-changed=assets");
-    println!("cargo:rerun-if-changed=build.rs");
     winresource::WindowsResource::new()
         .set("ProductName", "trayserve")
         .set("FileDescription", "trayserve")

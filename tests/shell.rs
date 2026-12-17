@@ -1,5 +1,6 @@
 //! Icons at every display scale, checked by drawing the real HICON into an off-screen bitmap:
 //! nothing appears on the desktop.
+#![cfg(windows)]
 
 use std::path::Path;
 use trayserve::{icon, shell, status::Dot};

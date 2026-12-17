@@ -1,14 +1,14 @@
 {
   "name": "trayserve",
-  "version": "0.1.1",
-  "description": "A tiny Windows tray icon for your project's local server: status at a glance, one click to open it",
-  "keywords": ["windows", "tray", "systray", "localhost", "dev-server", "status"],
+  "version": "0.1.2",
+  "description": "A tiny tray icon for your project's local server: status at a glance, one click to open it",
+  "keywords": ["windows", "macos", "linux", "tray", "systray", "localhost", "dev-server", "status"],
   "license": "MIT",
   "author": "gvastethecreator",
   "homepage": "https://gvastethecreator.github.io/trayserve/",
   "repository": { "type": "git", "url": "git+https://github.com/gvastethecreator/trayserve.git" },
   "type": "module",
   "bin": { "trayserve": "bin/trayserve.js" },
-  "files": ["bin/trayserve.js", "dist/trayserve.exe", "template/icon.ico", "THIRD-PARTY-NOTICES.md"],
+  "files": ["bin/trayserve.js", "dist/trayserve.exe", "dist/trayserve-darwin-arm64", "dist/trayserve-darwin-x64", "dist/trayserve-linux-x64", "template/icon.ico", "THIRD-PARTY-NOTICES.md"],
   "engines": { "node": ">=18" }
 }

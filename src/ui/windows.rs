@@ -1,0 +1,297 @@
+//! The tray icon on Windows: a notification area icon owned by a hidden window.
+
+use crate::app::{self, Action, Item};
+use std::path::Path;
+use std::ptr::{null, null_mut};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering::Relaxed};
+use trayserve::config::Config;
+use trayserve::proc::wide;
+use trayserve::shell;
+use trayserve::status::{self, Phase};
+use windows_sys::Win32::Foundation::*;
+use windows_sys::Win32::System::Console::{
+    ATTACH_PARENT_PROCESS, AttachConsole, GetStdHandle, STD_OUTPUT_HANDLE,
+};
+use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::UI::Shell::*;
+use windows_sys::Win32::UI::WindowsAndMessaging::*;
+
+pub const AT_LOGIN: &str = "Show when Windows starts";
+/// Windows asks with a dialog before closing another process.
+pub const CONFIRMS_IN_MENU: bool = false;
+
+const WM_TRAY: u32 = WM_APP + 1;
+const NIN_SELECT: u32 = 0x400;
+const NIN_KEYSELECT: u32 = 0x401;
+
+/// What the icon shows now; kept so `TaskbarCreated` can put it back.
+struct Shown {
+    tip: String,
+    icon: isize,
+    size: usize,
+    dot: Option<status::Dot>,
+}
+
+static SHOWN: Mutex<Shown> = Mutex::new(Shown {
+    tip: String::new(),
+    icon: 0,
+    size: 0,
+    dot: None,
+});
+static TASKBAR: AtomicU32 = AtomicU32::new(0);
+static HWND_: AtomicUsize = AtomicUsize::new(0);
+
+fn h() -> HWND {
+    HWND_.load(Relaxed) as HWND
+}
+
+pub fn fail(msg: &str) -> ! {
+    unsafe {
+        MessageBoxW(
+            null_mut(),
+            wide(msg).as_ptr(),
+            wide("trayserve").as_ptr(),
+            MB_OK | MB_ICONERROR,
+        )
+    };
+    std::process::exit(1)
+}
+
+/// Prints to a pipe or a file if there is one, else to the console this was started from: a
+/// windowless program is not attached to that one by itself.
+pub fn print(text: &str) {
+    // SAFETY: plain calls; attaching fails harmlessly when there is no console.
+    unsafe {
+        if GetStdHandle(STD_OUTPUT_HANDLE).is_null() {
+            AttachConsole(ATTACH_PARENT_PROCESS);
+        }
+    }
+    println!("{text}");
+}
+
+pub fn load_base(path: &Path, size: usize) -> Option<Vec<u8>> {
+    shell::load_base(path, size)
+}
+
+pub fn own_icon(size: usize) -> Vec<u8> {
+    shell::own_icon(size)
+}
+
+fn nid(h: HWND) -> NOTIFYICONDATAW {
+    // SAFETY: all-zero is a valid NOTIFYICONDATAW.
+    let mut n: NOTIFYICONDATAW = unsafe { std::mem::zeroed() };
+    n.cbSize = size_of::<NOTIFYICONDATAW>() as u32;
+    n.hWnd = h;
+    n.uID = 1;
+    n
+}
+
+fn put<const N: usize>(dst: &mut [u16; N], s: &str) {
+    for (d, c) in dst.iter_mut().zip(s.encode_utf16().take(N - 1)) {
+        *d = c;
+    }
+}
+
+/// Puts the icon in the tray. Explorer may not take it (it is busy at sign-in): `show` tries again.
+fn add(h: HWND) {
+    let s = SHOWN.lock().unwrap();
+    let mut n = nid(h);
+    n.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+    n.uCallbackMessage = WM_TRAY;
+    n.hIcon = s.icon as HICON;
+    put(&mut n.szTip, &s.tip);
+    // SAFETY: `n` is fully initialised; the shell copies it.
+    unsafe {
+        Shell_NotifyIconW(NIM_ADD, &n);
+        n.Anonymous.uVersion = NOTIFYICON_VERSION_4;
+        Shell_NotifyIconW(NIM_SETVERSION, &n);
+    }
+}
+
+/// Shows `phase`: a new icon only when the dot or the taskbar scale changed, a new tooltip always.
+/// Adds the icon if it is not in the tray yet.
+pub fn show(cfg: &Config, phase: &Phase) {
+    let h = h();
+    let dot = status::dot(phase);
+    let tip = status::tooltip(&cfg.name, phase);
+    let mut s = SHOWN.lock().unwrap();
+    let mut n = nid(h);
+    n.uFlags = NIF_TIP;
+    let size = shell::icon_size();
+    let mut old = null_mut();
+    if s.dot != Some(dot) || s.size != size {
+        let px = app::picture(cfg, size, dot);
+        old = s.icon as HICON;
+        s.icon = shell::make_icon(size, &px) as isize;
+        s.dot = Some(dot);
+        s.size = size;
+        n.uFlags |= NIF_ICON;
+        n.hIcon = s.icon as HICON;
+    }
+    put(&mut n.szTip, &tip);
+    s.tip = tip;
+    // SAFETY: `n` is fully initialised; the shell copies it.
+    let there = unsafe { Shell_NotifyIconW(NIM_MODIFY, &n) } != 0;
+    // SAFETY: `old` was made by `make_icon`, and the shell now has the new icon.
+    unsafe { shell::destroy(old) };
+    drop(s);
+    if !there {
+        add(h);
+    }
+}
+
+/// The icon file may have changed: draw it again at the next `show`.
+pub fn reset() {
+    SHOWN.lock().unwrap().dot = None;
+}
+
+/// A balloon next to the icon.
+pub fn say(title: &str, text: &str) {
+    let mut n = nid(h());
+    n.uFlags = NIF_INFO;
+    n.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND;
+    put(&mut n.szInfoTitle, title);
+    put(&mut n.szInfo, text);
+    unsafe { Shell_NotifyIconW(NIM_MODIFY, &n) };
+}
+
+pub fn open_url(url: &str) {
+    unsafe {
+        ShellExecuteW(
+            null_mut(),
+            wide("open").as_ptr(),
+            wide(url).as_ptr(),
+            null(),
+            null(),
+            SW_SHOWNORMAL,
+        )
+    };
+}
+
+/// Asks a yes or no question. No is the default button.
+pub fn confirm(title: &str, text: &str) -> bool {
+    // SAFETY: NUL terminated strings; the dialog runs its own message loop on this thread.
+    unsafe {
+        MessageBoxW(
+            h(),
+            wide(text).as_ptr(),
+            wide(title).as_ptr(),
+            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
+        ) == IDYES
+    }
+}
+
+pub fn quit() {
+    // SAFETY: the window belongs to this thread, where menus and commands run.
+    unsafe { DestroyWindow(h()) };
+}
+
+fn menu(h: HWND) {
+    // SAFETY: a popup menu built, shown and destroyed on the window's own thread.
+    unsafe {
+        let m = CreatePopupMenu();
+        for it in app::menu() {
+            match it {
+                Item::Line => {
+                    AppendMenuW(m, MF_SEPARATOR, 0, null());
+                }
+                Item::Entry {
+                    label,
+                    action,
+                    enabled,
+                    checked,
+                } => {
+                    let mut flags = MF_STRING;
+                    if !enabled {
+                        flags |= MF_GRAYED;
+                    }
+                    if checked == Some(true) {
+                        flags |= MF_CHECKED;
+                    }
+                    let id = action.map_or(0, |a| a.id());
+                    AppendMenuW(m, flags, id, wide(&label).as_ptr());
+                }
+            }
+        }
+        let mut p = POINT { x: 0, y: 0 };
+        GetCursorPos(&mut p);
+        SetForegroundWindow(h);
+        TrackPopupMenu(m, TPM_RIGHTBUTTON, p.x, p.y, 0, h, null());
+        PostMessageW(h, WM_NULL, 0, 0);
+        DestroyMenu(m);
+    }
+}
+
+unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    match m {
+        WM_TRAY => {
+            match (lp & 0xffff) as u32 {
+                NIN_SELECT | NIN_KEYSELECT => app::act(Action::Open),
+                WM_CONTEXTMENU => menu(h),
+                _ => {}
+            }
+            0
+        }
+        WM_COMMAND => {
+            if let Some(a) = Action::from_id(wp & 0xffff) {
+                app::act(a);
+            }
+            0
+        }
+        WM_DESTROY => {
+            unsafe {
+                Shell_NotifyIconW(NIM_DELETE, &nid(h));
+                PostQuitMessage(0);
+            }
+            0
+        }
+        _ if m != 0 && m == TASKBAR.load(Relaxed) => {
+            // Explorer restarted: its icons are gone, put ours back.
+            add(h);
+            0
+        }
+        _ => unsafe { DefWindowProcW(h, m, wp, lp) },
+    }
+}
+
+/// Shows the icon in its first state, calls `started` and runs the message loop until Quit.
+pub fn run(cfg: &Config, started: impl FnOnce()) {
+    // SAFETY: Win32 start-up on the main thread; every pointer passed outlives its call.
+    unsafe {
+        TASKBAR.store(
+            RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()),
+            Relaxed,
+        );
+        let (class, title) = (wide("trayserve"), wide(&cfg.id));
+        let hi = GetModuleHandleW(null());
+        let mut wc: WNDCLASSW = std::mem::zeroed();
+        wc.lpfnWndProc = Some(wndproc);
+        wc.hInstance = hi;
+        wc.lpszClassName = class.as_ptr();
+        RegisterClassW(&wc);
+        // A hidden top-level window: message-only windows do not get the TaskbarCreated broadcast.
+        let h = CreateWindowExW(
+            0,
+            class.as_ptr(),
+            title.as_ptr(),
+            0,
+            0,
+            0,
+            0,
+            0,
+            null_mut(),
+            null_mut(),
+            hi,
+            null(),
+        );
+        HWND_.store(h as usize, Relaxed);
+        show(cfg, &Phase::Unknown);
+        started();
+        let mut msg: MSG = std::mem::zeroed();
+        while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+}

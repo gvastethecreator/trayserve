@@ -1,0 +1,45 @@
+# Builds and tests the macOS and Linux programs, which cannot be built on Windows. The Windows exe
+# is built locally by scripts/build.ps1, which also downloads these artifacts into dist/.
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            targets: x86_64-unknown-linux-gnu=linux-x64
+          - os: macos-latest
+            targets: aarch64-apple-darwin=darwin-arm64 x86_64-apple-darwin=darwin-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        run: cargo test --locked
+      - name: Build
+        run: |
+          mkdir -p dist
+          for pair in ${{ matrix.targets }}; do
+            target=${pair%%=*}; name=trayserve-${pair##*=}
+            rustup target add "$target"
+            cargo build --release --locked --target "$target"
+            cp "target/$target/release/trayserve" "dist/$name"
+            # Stripping can break the signature that Apple Silicon requires: sign again, ad hoc.
+            if [ "$RUNNER_OS" = macOS ]; then codesign --force --sign - "dist/$name"; fi
+            ls -l "dist/$name"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trayserve-${{ runner.os }}
+          path: dist/
+          if-no-files-found: error

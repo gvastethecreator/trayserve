@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2
+
+- macOS and Linux, experimental: built and tested on GitHub, not yet tried on a real desktop. The icon lives in the macOS menu bar or in the Linux system tray (StatusNotifierItem; GNOME needs the AppIndicator extension), and can show when you sign in.
+- The npm package carries the programs for Windows x64, macOS (Apple Silicon and Intel) and Linux x64.
+- `.ico` and `.png` icons are read by trayserve itself, with the same result as before on Windows.
+
 ## 0.1.1
 
 - The menu can close a process this icon did not start that is using the port, such as a server you opened in a terminal. It names the process and asks first. Stop still closes only the server this icon started.

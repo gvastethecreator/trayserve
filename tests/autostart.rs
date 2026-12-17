@@ -1,10 +1,11 @@
-//! The start-with-Windows entry is written under a test id and removed again.
+//! The start-at-login entry is written for a test project and removed again.
 use std::path::Path;
-use std::process::Command;
 use trayserve::proc::{autostart_is_on, autostart_off, autostart_on, autostart_refresh};
 
+#[cfg(windows)]
 #[test]
 fn run_entry_round_trips() {
+    use std::process::Command;
     let id = format!("test-{}", std::process::id());
     let query = || {
         Command::new("reg")
@@ -49,4 +50,26 @@ fn run_entry_round_trips() {
     autostart_off(None, Path::new(&config.to_uppercase())).unwrap();
     assert!(!query().status.success(), "removed by its path");
     autostart_off(Some(&id), Path::new(&config)).unwrap(); // removing twice is fine
+}
+
+/// A LaunchAgent on macOS, a `.desktop` file in `~/.config/autostart` on Linux.
+#[cfg(unix)]
+#[test]
+fn login_entry_round_trips() {
+    let config = std::env::temp_dir()
+        .join(format!("trayserve-test-{}", std::process::id()))
+        .join("tray.toml");
+    let (old, new) = (
+        Path::new("/x y/0.1.1/trayserve"),
+        Path::new("/x y/0.1.2/trayserve"),
+    );
+    assert!(!autostart_is_on(&config));
+    autostart_refresh("test", new, &config).unwrap();
+    assert!(!autostart_is_on(&config), "refresh never adds an entry");
+    autostart_on("test", old, &config).unwrap();
+    assert!(autostart_is_on(&config));
+    autostart_refresh("test", new, &config).unwrap();
+    autostart_off(None, &config).unwrap();
+    assert!(!autostart_is_on(&config));
+    autostart_off(None, &config).unwrap(); // removing twice is fine
 }

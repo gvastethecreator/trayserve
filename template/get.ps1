@@ -2,13 +2,13 @@
 # the icon of the tray.toml next to this script. Run it again any time.
 #   powershell -ExecutionPolicy Bypass -File tray\get.ps1 [-Autostart on|off] [-Source <path or address>]
 param(
-  [string]$Source = 'https://github.com/gvastethecreator/trayserve/releases/download/v0.1.1/trayserve.exe',
+  [string]$Source = 'https://github.com/gvastethecreator/trayserve/releases/download/v0.1.2/trayserve.exe',
   [ValidateSet('on', 'off')][string]$Autostart
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$Version = '0.1.1'
-$Sha256 = 'ed72b77d73d5999d50c0c097ad79955a0a075b265b00ddef267e49f2a9f3af45'
+$Version = '0.1.2'
+$Sha256 = 'de20eeec8a4a8dfd2dd6ddd08283c09d0604bdb5e6135128e685467f722a59f6'
 
 # One copy per version, shared by all your projects.
 $dir = Join-Path $env:LOCALAPPDATA "trayserve\$Version"

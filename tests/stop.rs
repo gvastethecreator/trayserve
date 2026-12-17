@@ -1,7 +1,6 @@
 //! Stop ends the server this icon started, and nothing else.
 
 use std::net::TcpListener;
-use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child as Std, Command};
 use std::time::{Duration, Instant};
@@ -55,14 +54,13 @@ fn script() -> (PathBuf, PathBuf) {
 }
 
 fn run(exe: &Path, args: &[String], dir: &Path) -> Guard {
-    Guard(
-        Command::new(exe)
-            .args(args)
-            .current_dir(dir)
-            .creation_flags(0x0800_0000)
-            .spawn()
-            .unwrap(),
-    )
+    Guard({
+        let mut c = Command::new(exe);
+        c.args(args).current_dir(dir);
+        #[cfg(windows)]
+        std::os::windows::process::CommandExt::creation_flags(&mut c, 0x0800_0000);
+        c.spawn().unwrap()
+    })
 }
 
 #[test]
@@ -101,10 +99,9 @@ fn stop_only_ends_what_this_icon_started() {
     }
     // Closed only on request, and only while that number still listens on the port.
     let pid = other.0.id();
-    assert!(
-        proc::foreign(port)
-            .is_some_and(|(p, name)| p == pid && name.eq_ignore_ascii_case("node.exe"))
-    );
+    assert!(proc::foreign(port).is_some_and(
+        |(p, name)| p == pid && name.trim_end_matches(".exe").eq_ignore_ascii_case("node")
+    ));
     assert!(proc::kill_listener(free_port(), pid).is_err());
     proc::kill_listener(port, pid).unwrap();
     wait(port, false);
@@ -120,6 +117,7 @@ fn stop_only_ends_what_this_icon_started() {
     assert!(child.is_none() && !record.exists());
 }
 
+#[cfg(windows)]
 #[test]
 fn quoting_round_trips_through_the_command_line() {
     let args: Vec<String> = ["a b", "c\"d", "e\\", "f\\\\ g", "", "plain"]

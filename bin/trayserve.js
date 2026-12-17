@@ -2,6 +2,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -10,17 +11,18 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join, posix, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 
-const HELP = `trayserve ${version}: a Windows tray icon for your project's local server
+const HELP = `trayserve ${version}: a tray icon for your project's local server
 
   trayserve init <url> [icon]            create tray/tray.toml with an .ico or .png of the project
   trayserve [tray.toml]                  show the icon (default: tray/tray.toml)
-  trayserve --autostart on|off [file]    show it, or stop showing it, when Windows starts
+  trayserve --autostart on|off [file]    show it, or stop showing it, when you sign in
 `;
 
 // Where projects usually keep an icon, best name first.
@@ -48,19 +50,43 @@ function fail(text) {
 
 const sha256 = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
 
+// The program of each system in dist/. Windows on ARM runs the x64 exe.
+const BUILDS = {
+  "win32-x64": "trayserve.exe",
+  "win32-arm64": "trayserve.exe",
+  "darwin-arm64": "trayserve-darwin-arm64",
+  "darwin-x64": "trayserve-darwin-x64",
+  "linux-x64": "trayserve-linux-x64",
+};
+
+/** Where trayserve keeps its shared copy: the same folder the program uses for its records. */
+function dataDir() {
+  if (process.platform === "win32") return join(process.env.LOCALAPPDATA, "trayserve");
+  if (process.platform === "darwin")
+    return join(homedir(), "Library", "Application Support", "trayserve");
+  const xdg = process.env.XDG_DATA_HOME;
+  return join(xdg?.startsWith("/") ? xdg : join(homedir(), ".local", "share"), "trayserve");
+}
+
 /**
- * The exe always runs from one shared copy per version. Windows locks a running exe, so running it
- * inside node_modules would break the next install and leave the start-with-Windows entry dangling.
+ * The program always runs from one shared copy per version. Windows locks a running exe, so running
+ * it inside node_modules would break the next install, and a start-at-login entry pointing there
+ * would break when node_modules is deleted.
  */
 function program() {
-  const packed = join(root, "dist", "trayserve.exe");
-  const dir = join(process.env.LOCALAPPDATA, "trayserve", version);
-  const exe = join(dir, "trayserve.exe");
+  const build = BUILDS[`${process.platform}-${process.arch}`];
+  if (!build) fail(`there is no build for ${process.platform} ${process.arch} yet`);
+  const packed = join(root, "dist", build);
+  if (!existsSync(packed)) fail(`this package has no ${build}`);
+  const dir = join(dataDir(), version);
+  const exe = join(dir, process.platform === "win32" ? "trayserve.exe" : "trayserve");
   const good = () => existsSync(exe) && sha256(exe) === sha256(packed);
   if (good()) return exe;
   mkdirSync(dir, { recursive: true });
   const temp = join(dir, `${process.pid}.tmp`);
   copyFileSync(packed, temp);
+  // npm does not keep the executable bit of files that are not the package's own bin.
+  if (process.platform !== "win32") chmodSync(temp, 0o755);
   try {
     renameSync(temp, exe);
   } catch {
@@ -111,12 +137,12 @@ function init(url, chosen) {
 
   const exe = program();
   const readable = (file) => existsSync(file) && check(exe, resolve(file)).code === 0;
-  if (chosen && !readable(chosen)) fail(`${chosen} is not an .ico or .png that Windows can read`);
+  if (chosen && !readable(chosen)) fail(`${chosen} is not an .ico or .png that trayserve can read`);
   let icon = chosen ?? ICONS.find((file) => readable(file) && !wide(file));
   mkdirSync("tray", { recursive: true });
   if (!icon) {
     icon = "tray/icon.ico";
-    if (existsSync(icon)) fail("Windows cannot read tray/icon.ico, nothing was changed");
+    if (existsSync(icon)) fail("trayserve cannot read tray/icon.ico, nothing was changed");
     copyFileSync(join(root, "template", "icon.ico"), icon);
     say("found no .ico or .png icon, created a neutral tray/icon.ico: replace it with yours");
   }
@@ -148,8 +174,8 @@ function autostart(mode, arg) {
     if (code === 1) fail(why);
   }
   const r = spawnSync(exe, ["--autostart", mode, file]);
-  if (r.status !== 0) fail("the start-with-Windows entry could not be changed");
-  say(`start with Windows is ${mode}`);
+  if (r.status !== 0) fail("the start-at-login entry could not be changed");
+  say(`showing the icon when you sign in is ${mode}`);
 }
 
 function show(arg) {
@@ -160,13 +186,17 @@ function show(arg) {
   if (code === 2) return say(why);
   // Its own folder as working directory: otherwise the icon would keep the project folder locked.
   spawn(exe, [file], { cwd: dirname(exe), detached: true, stdio: "ignore" }).unref();
-  say("icon shown next to the clock (Windows 11 hides new icons behind the ^ arrow)");
+  const where = {
+    win32: "next to the clock (Windows 11 hides new icons behind the ^ arrow)",
+    darwin: "in the menu bar",
+  };
+  const other = "in the system tray (GNOME needs the AppIndicator extension)";
+  say(`icon shown ${where[process.platform] ?? other}`);
 }
 
 const [first, ...rest] = process.argv.slice(2);
 if (first === "--help" || first === "-h") process.stdout.write(HELP);
 else if (first === "--version" || first === "-v") console.log(version);
-else if (process.platform !== "win32") say("the tray icon is only for Windows, nothing to do here");
 else if (first === "init") init(...rest);
 else if (first === "--autostart") autostart(...rest);
 else if (first?.startsWith("-")) fail(`unknown option ${first}\n\n${HELP}`);

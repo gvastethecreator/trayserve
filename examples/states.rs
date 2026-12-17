@@ -1,9 +1,9 @@
 //! Draws the README picture: the four states on a dark and a light taskbar, with the real icon
-//! code (the .ico read through Windows, then the same dot). Every icon pixel becomes a square, so
+//! code (the .ico read by trayserve, then the same dot). Every icon pixel becomes a square, so
 //! nothing is smoothed. Nothing is shown on screen.
 //!   cargo run --example states -- template/icon.ico docs/states.svg
 use std::fmt::Write;
-use trayserve::{icon, shell, status::Dot};
+use trayserve::{icon, image, status::Dot};
 
 const ICON: usize = 24;
 const ZOOM: usize = 5;
@@ -41,8 +41,7 @@ fn main() {
             "<rect y=\"{y0}\" width=\"{w}\" height=\"{BAR}\" fill=\"#{bar:02x}{bar:02x}{bar:02x}\"/>"
         );
         for (col, (dot, _)) in states.iter().enumerate() {
-            let mut px =
-                shell::load_base(std::path::Path::new(&ico), ICON).expect("unreadable .ico");
+            let mut px = image::load(std::path::Path::new(&ico), ICON).expect("unreadable .ico");
             icon::overlay(&mut px, ICON, *dot);
             let left = col * CELL + (CELL - ICON * ZOOM) / 2;
             let top = y0 + (BAR - ICON * ZOOM) / 2;
