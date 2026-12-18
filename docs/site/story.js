@@ -1,10 +1,12 @@
-// The taskbar at the foot of the page: a drawn cursor tells how trayserve works, in a loop.
+// The taskbar of the first screen: a drawn cursor tells how trayserve works, in a loop. It starts a
+// second after the taskbar comes into view and stops while it is out of view.
 // Every frame is computed from the time alone, so pausing, looping and the still version are exact.
 (() => {
   const { report, dot, tooltip } = trayStatus;
   const { json, PAGES, menuTexts, projectIcon } = trayDemo;
 
   const LENGTH = 16;
+  const DELAY = 1000; // ms in view before it moves
   const FAILS = 1.6;
   const MENU = 5.35;
   const AGAIN = 6.8;
@@ -73,7 +75,7 @@
 
   /** Builds the scene inside `bar`; `say` shows the sentence, always `text` if given. Returns what moves it. */
   function scene(bar, say, text) {
-    const desk = bar.closest(".frame, #foot");
+    const desk = bar.closest(".frame, #hero");
     bar.append(make(SCENE));
     const $ = (q) => bar.querySelector(q);
     const [tray, ring, win, tip, menu, cursor] = [".s-tray", ".s-ring", ".s-window", ".s-tip", ".s-menu", ".s-cursor"].map($);
@@ -99,7 +101,7 @@
         height: b.top - d.top,
         cell: innerWidth > 720 ? 4 : 3,
         center: [i.left + i.width / 2 - d.left, i.top + i.height / 2 - d.top],
-        quiet: desk.querySelectorAll(".links span, .links a"),
+        quiet: desk.querySelectorAll(".top :is(.brand, a), .pitch :is(h1, p), .install-row > *"),
         big: desk.querySelectorAll(".say"),
       };
     });
@@ -216,8 +218,8 @@
   }
 
   // --- On the page ----------------------------------------------------------------------------
-  const foot = document.getElementById("foot");
-  const live = foot.querySelector(".s-bar .wrap");
+  const hero = document.getElementById("hero");
+  const live = hero.querySelector(".s-bar .wrap");
   const button = document.getElementById("pause");
   const stills = document.getElementById("stills");
   const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -228,6 +230,7 @@
   let visible = false;
   let last = 0;
   let frame = 0;
+  let waiting = 0;
 
   function step(now) {
     // The first frame can carry a time from just before `last`.
@@ -237,20 +240,27 @@
     frame = requestAnimationFrame(step);
   }
 
-  function update() {
+  /** `now`: Play was pressed, so it moves without the delay. */
+  function update(now = false) {
     const run = visible && !paused && !still.matches && !document.hidden;
-    if (run === Boolean(frame)) return;
+    if (run === Boolean(frame || waiting)) return;
     if (run) {
-      last = performance.now();
-      frame = requestAnimationFrame(step);
+      const go = () => {
+        waiting = 0;
+        last = performance.now();
+        frame = requestAnimationFrame(step);
+      };
+      if (now) go();
+      else waiting = setTimeout(go, DELAY);
     } else {
+      clearTimeout(waiting);
       cancelAnimationFrame(frame);
-      frame = 0;
+      waiting = frame = 0;
     }
   }
 
   function arrange() {
-    foot.classList.toggle("still", still.matches);
+    hero.classList.toggle("still", still.matches);
     stills.hidden = !still.matches;
     if (still.matches && !frames.length)
       frames = STILLS.map(([time, text]) => {
@@ -258,7 +268,7 @@
         stills.append(n);
         return [scene(n.querySelector(".in"), n.querySelector(".say"), text), time];
       });
-    if (!still.matches) moving ??= scene(live, foot.querySelector(".say"));
+    if (!still.matches) moving ??= scene(live, hero.querySelector(".say"));
     for (const [s, time] of still.matches ? frames : [[moving, t]]) {
       s.layout();
       s.seek(time);
@@ -270,17 +280,18 @@
     paused = !paused;
     button.querySelector("span").textContent = paused ? "Play" : "Pause";
     button.querySelector("use").setAttribute("href", paused ? "#play-icon" : "#pause-icon");
-    update();
+    update(true);
   };
+  // In view: at least half of the taskbar, where everything happens, is on the screen.
   new IntersectionObserver(([e]) => {
-    visible = e.isIntersecting;
+    visible = e.intersectionRatio >= 0.5;
     update();
-  }).observe(live);
-  document.addEventListener("visibilitychange", update);
+  }, { threshold: 0.5 }).observe(live);
+  document.addEventListener("visibilitychange", () => update());
   still.addEventListener("change", arrange);
   addEventListener("resize", arrange);
   document.fonts?.ready.then(arrange);
-  foot.classList.add("ready");
+  hero.classList.add("ready");
   arrange();
 
   // For captures: shows one moment of the story.

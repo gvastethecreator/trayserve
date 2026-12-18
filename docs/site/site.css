@@ -42,9 +42,9 @@ canvas { image-rendering: pixelated; display: block; }
 .skip { position: absolute; left: 16px; top: -60px; z-index: 9; background: var(--hi); color: #111; padding: 8px 14px; }
 .skip:focus { top: 8px; }
 
-/* The first screen: the pitch, then a monitor that shows the icons on the system of the visitor. */
-.desk { padding-bottom: clamp(30px, 3vw, 52px); }
-.desk, #foot, .frame, .drag { position: relative; isolation: isolate; overflow: clip; }
+/* The first screen is a desktop: the pitch, the sentence of the story and a taskbar at its foot. */
+#hero, .frame, .drag { position: relative; isolation: isolate; overflow: clip; }
+#hero { display: flex; flex-direction: column; min-height: min(100svh, 1000px); }
 .wall { position: absolute; left: 0; top: 0; z-index: -1; max-width: none; }
 .top { display: flex; justify-content: space-between; align-items: center; min-height: 64px; border-bottom: 1px solid #272727; }
 .brand { display: flex; align-items: center; gap: 10px; font: 600 20px var(--head); letter-spacing: -.02em; color: var(--hi); }
@@ -58,8 +58,12 @@ nav { display: flex; flex-wrap: wrap; gap: 4px 24px; }
 nav a { color: var(--text); text-decoration: none; font-size: 15px; padding: 6px 0; }
 nav a:hover { color: var(--hi); text-decoration: underline; text-decoration-color: #777; }
 
-.room { display: grid; grid-template-columns: minmax(0, 1fr) 384px; grid-template-areas: "pitch pitch" "tools ." "monitor side" "legend ."; column-gap: clamp(24px, 3vw, 48px); padding-top: clamp(12px, 3vh, 40px); }
-.pitch { grid-area: pitch; margin-bottom: clamp(24px, 4vh, 44px); display: grid; grid-template-columns: 1fr 1.1fr; gap: 20px 3vw; align-items: center; }
+/* The playground: a monitor that shows the icons on the system of the visitor. */
+.play { padding-block: clamp(44px, 5vw, 78px) clamp(30px, 3vw, 52px); border-top: 1px solid #1f1f1f; }
+.play h2 { font-size: clamp(2rem, 3.6vw, 3.4rem); line-height: 1.04; letter-spacing: -.015em; }
+.play .lead p { max-width: 40em; }
+.room { display: grid; grid-template-columns: minmax(0, 1fr) 384px; grid-template-areas: "tools ." "monitor side" "legend ."; column-gap: clamp(24px, 3vw, 48px); padding-top: clamp(24px, 3vw, 40px); }
+.pitch { display: grid; gap: 22px; align-content: start; }
 .stage { display: contents; }
 .side { grid-area: side; display: grid; gap: 16px; grid-template-rows: auto 1fr; min-width: 0; }
 h1 { font-size: clamp(2.5rem, 4.75vw, 4.4rem); line-height: 1; letter-spacing: -.035em; }
@@ -341,12 +345,11 @@ output { font: 13px var(--mono); font-variant-numeric: tabular-nums; white-space
 .strip i { flex: 1; }
 .strip span { width: 40px; text-align: right; font-size: 15px; font-variant-numeric: tabular-nums; }
 
-/* The taskbar at the foot, at the size Windows draws it. story.js moves everything in it. */
-.s-desk { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 9fr); gap: 24px clamp(32px, 6vw, 120px); padding-top: clamp(40px, 4vw, 64px); }
-.ready .s-desk { min-height: 360px; align-content: start; }
-.links { color: var(--dim); font-size: 15px; }
-.links nav { margin-top: 10px; max-width: 18em; }
-.say { font: 600 clamp(1.75rem, 2.5vw, 2.5rem)/1.08 var(--head); letter-spacing: -.01em; color: var(--hi); min-height: 1.1em; max-width: 12em; }
+/* The taskbar of the first screen, at the size Windows draws it. story.js moves everything in it. */
+.s-desk { flex: 1; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-content: start; gap: 32px clamp(32px, 5vw, 96px); padding-block: clamp(40px, 9vh, 110px) 32px; }
+.ready .s-desk { min-height: 440px; }
+.say { font: 600 clamp(1.75rem, 2.5vw, 2.5rem)/1.08 var(--head); letter-spacing: -.01em; color: var(--hi); min-height: 2.2em; max-width: 12em; margin-top: .3em; }
+.links { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 32px; padding-block: 28px 36px; border-top: 1px solid #1f1f1f; color: var(--dim); font-size: 15px; }
 .s-bar { display: none; height: 48px; background: var(--bar); border-top: 1px solid #4c4c4c; box-shadow: 0 -1px #0a0a0a, 0 -12px 28px -6px #000a; }
 .ready .s-bar { display: block; }
 .s-bar > * { position: relative; height: 100%; display: flex; align-items: center; gap: 12px; }
@@ -478,8 +481,6 @@ output { font: 13px var(--mono); font-variant-numeric: tabular-nums; white-space
 }
 
 @media (min-width: 1000px) and (max-height: 780px) {
-  .room { padding-top: 10px; }
-  .pitch { margin-bottom: 18px; }
   .top { min-height: 54px; }
   h1 { font-size: min(4.5vw, 58px); }
   .screen { aspect-ratio: auto; height: min(54vh, 400px); }
@@ -489,7 +490,6 @@ output { font: 13px var(--mono); font-variant-numeric: tabular-nums; white-space
   textarea { flex-basis: 132px; padding-block: 10px; }
 }
 @media (min-width: 1000px) and (max-width: 1220px) {
-  .pitch { grid-template-columns: 1fr 1.3fr; }
   .install-row { gap: 8px; }
   .install-row code { padding-inline: 10px; font-size: 14px; }
   .install-row .cmd button { min-width: 88px; padding-inline: 10px; }
@@ -500,7 +500,6 @@ output { font: 13px var(--mono); font-variant-numeric: tabular-nums; white-space
   .room { display: flex; flex-direction: column; gap: 24px; }
   .stage { display: block; }
   .side { grid-template-columns: 1fr 1.4fr; grid-template-rows: auto; align-items: start; }
-  .pitch { grid-template-columns: minmax(0, 1fr); margin-bottom: 0; }
   .pitch p { font-size: 17px; }
   .part { grid-template-columns: minmax(0, 1fr); }
   .cases { gap: 10px; }
@@ -545,10 +544,10 @@ output { font: 13px var(--mono); font-variant-numeric: tabular-nums; white-space
   .sets button { padding-inline: 9px; min-height: 44px; }
   .codes span { padding: 11px 6px; }
   footer nav a { padding: 10px 0; }
-  .s-desk { grid-template-columns: minmax(0, 1fr); }
-  .ready .s-desk { min-height: 440px; }
-  .still .s-desk { min-height: 0; }
-  .links nav { max-width: none; }
+  .s-desk { grid-template-columns: minmax(0, 1fr); padding-top: 32px; }
+  /* Room for the window that the story opens above the taskbar. */
+  .ready .s-desk { padding-bottom: 290px; }
+  .still .s-desk { padding-bottom: 32px; }
   .cards { grid-template-columns: minmax(0, 1fr); }
   .card-in { padding: 22px 20px 24px; }
   .dots .project-icon { width: 48px; height: 48px; }

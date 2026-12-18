@@ -34,7 +34,7 @@
 <noscript><style>.bar { display: none; }</style></noscript>
 </head>
 <body>
-<a class="skip" href="#add">Skip the demo</a>
+<a class="skip" href="#add">Skip to setup</a>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <g id="led"><circle cx="23.6" cy="23.6" r="7.3" fill="currentColor" stroke="#101010" stroke-width="1.8"/></g>
   <symbol id="icon-neutral" viewBox="0 0 32 32">
@@ -75,7 +75,9 @@
 </svg>
 
 <main>
-<section class="desk" aria-labelledby="title">
+<!-- The first screen is a desktop: a drawn cursor tells how trayserve works on its taskbar (story.js). -->
+<section id="hero" aria-labelledby="title">
+  <canvas class="wall" aria-hidden="true"></canvas>
   <header class="wrap top">
     <span class="brand"><svg class="project-icon" data-dot="ok" aria-hidden="true"><use href="#icon-neutral"/></svg>trayserve</span>
     <nav aria-label="Project">
@@ -85,20 +87,88 @@
       <a href="llms.txt">For agents</a>
     </nav>
   </header>
-
-  <div class="wrap room">
+  <div class="wrap s-desk">
     <div class="pitch">
       <h1 id="title">Your local server <span>on a tray icon<span class="period">.</span></span></h1>
-      <div class="pitch-side">
-        <p>Check its status, open the app or restart the server.</p>
-        <div class="install-row">
-          <div class="cta" data-island="star"><div class="cmd" id="hero-install" hidden><code></code><button type="button" data-copy="install"><svg aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button></div></div>
-          <button class="prompt" type="button" data-copy="agent" title="Copy setup instructions for your coding agent" hidden><svg aria-hidden="true"><use href="#copy"/></svg><span>Copy prompt</span></button>
-          <a href="#add">Setup<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12m-5-5 5 5 5-5"/></svg></a>
-        </div>
+      <p>Check its status, open the app or restart the server.</p>
+      <div class="install-row">
+        <div class="cta" data-island="star"><div class="cmd" id="hero-install" hidden><code></code><button type="button" data-copy="install"><svg aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button></div></div>
+        <button class="prompt" type="button" data-copy="agent" title="Copy setup instructions for your coding agent" hidden><svg aria-hidden="true"><use href="#copy"/></svg><span>Copy prompt</span></button>
+        <a href="#add">Setup<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12m-5-5 5 5 5-5"/></svg></a>
       </div>
     </div>
+    <p class="sr">How it works: when a server stops answering, its dot turns red. Hover to see which one, right-click to start it again, and click to open it.</p>
+    <p class="say" aria-hidden="true"></p>
+  </div>
+  <div class="wrap" id="stills" aria-hidden="true" hidden></div>
+  <div class="s-bar"><div class="wrap"><button type="button" id="pause" aria-label="Pause or play the animation"><svg aria-hidden="true"><use href="#pause-icon"/></svg><span>Pause</span></button></div></div>
+</section>
 
+<section class="band" aria-labelledby="band-title">
+  <p class="wrap" id="band-title">Works with any local HTTP server</p>
+  <div class="loop" data-island="stacks">Vite, Next.js, Astro, Nuxt, SvelteKit, Remix, Express, Fastify, NestJS, Rails, Django, FastAPI, Flask, Laravel, Phoenix, Spring Boot, ASP.NET, Go, Bun, Deno, Hugo, Storybook, Jupyter, Streamlit, Ollama</div>
+</section>
+
+<section class="wrap why" aria-labelledby="why-title">
+  <h2 id="why-title" class="rise">Inside the tray</h2>
+  <div class="cards">
+    <article class="card rise" data-island="glow">
+      <div class="card-in">
+        <div class="art dots">
+          <span><svg class="project-icon" data-dot="ok" role="img" aria-label="Green"><use href="#icon-neutral"/></svg>Up</span>
+          <span><svg class="project-icon" data-dot="warn" role="img" aria-label="Orange"><use href="#icon-neutral"/></svg>Warning</span>
+          <span><svg class="project-icon" data-dot="fail" role="img" aria-label="Red"><use href="#icon-neutral"/></svg>Failed</span>
+          <span><svg class="project-icon" data-dot="gray" role="img" aria-label="Gray"><use href="#icon-neutral"/></svg>Stopped</span>
+        </div>
+        <h3>Status at a glance</h3>
+        <p>Gray can also mean the server is starting or sent an unknown status. A notification tells you when one starts, stops, goes down or comes back.</p>
+      </div>
+    </article>
+    <article class="card rise" data-island="glow" data-color="#f5a32e" data-hsl="35 91 57">
+      <div class="card-in">
+        <div class="art tipbox">
+          <div class="response-sample">
+            <code>GET /health <span>200</span></code>
+            <pre>{
+  "status": <em>"warn"</em>,
+  "text": "2 jobs waiting"
+}</pre>
+          </div>
+          <svg class="flow-arrow" viewBox="0 0 32 16" aria-hidden="true"><path d="M1 8h29m-7-7 7 7-7 7"/></svg>
+          <div class="hover-sample" aria-hidden="true">
+            <span>shop · warning<br><b>2 jobs waiting</b></span>
+            <svg class="project-icon" data-dot="warn"><use href="#icon-shop"/></svg>
+            <svg class="pointer" viewBox="0 0 16 24"><path d="M1 1v19l5-5 3.5 7.5 3-1.4L9 13.6h7z"/></svg>
+          </div>
+        </div>
+        <h3>Hover for the server’s message</h3>
+        <p>Any 2xx response means the server is up. Here, <code>warn</code> turns the dot orange and <code>text</code> tells you why. <a href="#try">Try it below</a></p>
+      </div>
+    </article>
+    <article class="card rise" data-island="glow" data-color="#ff4357" data-hsl="353 100 63">
+      <div class="card-in">
+        <div class="art menu-art" aria-hidden="true"><span>Open shop</span><span class="sep"></span><span class="off">Start</span><span>Restart</span><span class="pick">Stop</span><span class="off">Runs: bun run dev</span></div>
+        <h3>Server controls</h3>
+        <p>Set a start command to enable these controls. <a href="#stop">What does Stop close?</a></p>
+      </div>
+    </article>
+    <article class="card rise" data-island="glow" data-color="#d2d2d2" data-hsl="0 0 82">
+      <div class="card-in">
+        <div class="art term" aria-hidden="true"><span><i>$</i> npx trayserve --check</span><span>trayserve: tray/tray.toml is fine</span><span class="ok">exit 0</span></div>
+        <h3>Setup for coding agents</h3>
+        <p><a href="#agents">Copy the setup prompt</a>. From v0.1.1, <code>--check</code> validates the config without opening the icon.</p>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- The playground: a monitor that shows the icons on the system of the visitor (demo.js, guide.js). -->
+<section class="play" id="try" aria-labelledby="try-title">
+  <div class="wrap lead rise">
+    <h2 id="try-title">Try it</h2>
+    <p>Four example servers. Click an icon to open its app, right-click it for controls, and change a server’s response to see its dot and tooltip follow.</p>
+  </div>
+  <div class="wrap room">
     <div class="stage">
       <div class="demo-tools">
         <div class="oses" role="group" aria-label="Show it on" hidden><button type="button" data-pick="win"><svg aria-hidden="true"><use href="#os-win"/></svg>Windows</button><button type="button" data-pick="mac"><svg aria-hidden="true"><use href="#os-mac"/></svg>macOS</button><button type="button" data-pick="linux"><svg aria-hidden="true"><use href="#os-linux"/></svg>Linux</button></div>
@@ -162,64 +232,6 @@
   </div>
   <p class="sr" id="live" aria-live="polite"></p>
   <noscript><p class="wrap noscript">The demo needs JavaScript. These are the four states of the icon: <img src="states.svg" width="800" height="364" alt="The tray icon responding, warning, failing and stopped, on a dark and a light taskbar"></p></noscript>
-</section>
-
-<section class="band" aria-labelledby="band-title">
-  <p class="wrap" id="band-title">Works with any local HTTP server</p>
-  <div class="loop" data-island="stacks">Vite, Next.js, Astro, Nuxt, SvelteKit, Remix, Express, Fastify, NestJS, Rails, Django, FastAPI, Flask, Laravel, Phoenix, Spring Boot, ASP.NET, Go, Bun, Deno, Hugo, Storybook, Jupyter, Streamlit, Ollama</div>
-</section>
-
-<section class="wrap why" aria-labelledby="why-title">
-  <h2 id="why-title" class="rise">Inside the tray</h2>
-  <div class="cards">
-    <article class="card rise" data-island="glow">
-      <div class="card-in">
-        <div class="art dots">
-          <span><svg class="project-icon" data-dot="ok" role="img" aria-label="Green"><use href="#icon-neutral"/></svg>Up</span>
-          <span><svg class="project-icon" data-dot="warn" role="img" aria-label="Orange"><use href="#icon-neutral"/></svg>Warning</span>
-          <span><svg class="project-icon" data-dot="fail" role="img" aria-label="Red"><use href="#icon-neutral"/></svg>Failed</span>
-          <span><svg class="project-icon" data-dot="gray" role="img" aria-label="Gray"><use href="#icon-neutral"/></svg>Stopped</span>
-        </div>
-        <h3>Status at a glance</h3>
-        <p>Gray can also mean the server is starting or sent an unknown status. A notification tells you when one starts, stops, goes down or comes back.</p>
-      </div>
-    </article>
-    <article class="card rise" data-island="glow" data-color="#f5a32e" data-hsl="35 91 57">
-      <div class="card-in">
-        <div class="art tipbox">
-          <div class="response-sample">
-            <code>GET /health <span>200</span></code>
-            <pre>{
-  "status": <em>"warn"</em>,
-  "text": "2 jobs waiting"
-}</pre>
-          </div>
-          <svg class="flow-arrow" viewBox="0 0 32 16" aria-hidden="true"><path d="M1 8h29m-7-7 7 7-7 7"/></svg>
-          <div class="hover-sample" aria-hidden="true">
-            <span>shop · warning<br><b>2 jobs waiting</b></span>
-            <svg class="project-icon" data-dot="warn"><use href="#icon-shop"/></svg>
-            <svg class="pointer" viewBox="0 0 16 24"><path d="M1 1v19l5-5 3.5 7.5 3-1.4L9 13.6h7z"/></svg>
-          </div>
-        </div>
-        <h3>Hover for the server’s message</h3>
-        <p>Any 2xx response means the server is up. Here, <code>warn</code> turns the dot orange and <code>text</code> tells you why.</p>
-      </div>
-    </article>
-    <article class="card rise" data-island="glow" data-color="#ff4357" data-hsl="353 100 63">
-      <div class="card-in">
-        <div class="art menu-art" aria-hidden="true"><span>Open shop</span><span class="sep"></span><span class="off">Start</span><span>Restart</span><span class="pick">Stop</span><span class="off">Runs: bun run dev</span></div>
-        <h3>Server controls</h3>
-        <p>Set a start command to enable these controls. <a href="#stop">What does Stop close?</a></p>
-      </div>
-    </article>
-    <article class="card rise" data-island="glow" data-color="#d2d2d2" data-hsl="0 0 82">
-      <div class="card-in">
-        <div class="art term" aria-hidden="true"><span><i>$</i> npx trayserve --check</span><span>trayserve: tray/tray.toml is fine</span><span class="ok">exit 0</span></div>
-        <h3>Setup for coding agents</h3>
-        <p><a href="#agents">Copy the setup prompt</a>. From v0.1.1, <code>--check</code> validates the config without opening the icon.</p>
-      </div>
-    </article>
-  </div>
 </section>
 
 <section class="wrap part" id="add" aria-labelledby="add-title">
@@ -400,24 +412,15 @@ npx -y trayserve</code></pre>
 </section>
 </main>
 
-<footer id="foot">
-  <canvas class="wall" aria-hidden="true"></canvas>
-  <div class="wrap s-desk">
-    <div class="links">
-      <span>trayserve, MIT license</span>
-      <nav aria-label="Links">
-        <a href="https://github.com/gvastethecreator/trayserve#readme">Documentation</a>
-        <a href="https://github.com/gvastethecreator/trayserve">Source</a>
-        <a href="https://github.com/gvastethecreator/trayserve/releases/latest">Latest release</a>
-        <a href="https://www.npmjs.com/package/trayserve">npm</a>
-        <a href="llms.txt">llms.txt</a>
-      </nav>
-    </div>
-    <p class="sr">How it works: when a server stops answering, its dot turns red. Hover to see which one, right-click to start it again, and click to open it.</p>
-    <p class="say" aria-hidden="true"></p>
-  </div>
-  <div class="wrap" id="stills" aria-hidden="true" hidden></div>
-  <div class="s-bar"><div class="wrap"><button type="button" id="pause" aria-label="Pause or play the animation"><svg aria-hidden="true"><use href="#pause-icon"/></svg><span>Pause</span></button></div></div>
+<footer class="wrap links">
+  <span>trayserve, MIT license</span>
+  <nav aria-label="Links">
+    <a href="https://github.com/gvastethecreator/trayserve#readme">Documentation</a>
+    <a href="https://github.com/gvastethecreator/trayserve">Source</a>
+    <a href="https://github.com/gvastethecreator/trayserve/releases/latest">Latest release</a>
+    <a href="https://www.npmjs.com/package/trayserve">npm</a>
+    <a href="llms.txt">llms.txt</a>
+  </nav>
 </footer>
 </body>
 </html>
