@@ -112,7 +112,7 @@ document.addEventListener("click", (e) => {
   sparks.current?.spark(x, y);
 });
 
-// Sections slide in once, as they reach the screen.
+// Blocks slide in once, as they reach the screen: site.css hides them until then.
 const seen = new IntersectionObserver(
   (entries) => {
     for (const e of entries) {
@@ -122,6 +122,7 @@ const seen = new IntersectionObserver(
       }
     }
   },
-  { rootMargin: "0px 0px -32px 0px" },
+  { rootMargin: "0px 0px -8% 0px" },
 );
 for (const el of document.querySelectorAll(".rise")) seen.observe(el);
+document.documentElement.classList.add("reveal");

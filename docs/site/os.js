@@ -20,11 +20,16 @@
     get: () => root.dataset.os,
     set(os) {
       if (!OSES.includes(os)) return;
-      root.dataset.os = os;
       try {
         localStorage.setItem("trayserve-os", os);
       } catch {}
-      dispatchEvent(new Event("trayos"));
+      const show = () => {
+        root.dataset.os = os;
+        dispatchEvent(new Event("trayos"));
+      };
+      // One cross-fade for every text and drawing that changes with the system.
+      if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.startViewTransition(show);
+      else show();
     },
   };
 })();

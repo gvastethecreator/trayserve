@@ -290,6 +290,7 @@
   document.addEventListener("visibilitychange", () => update());
   still.addEventListener("change", arrange);
   addEventListener("resize", arrange);
+  hero.querySelector(".pitch").addEventListener("animationend", arrange);
   document.fonts?.ready.then(arrange);
   hero.classList.add("ready");
   arrange();

@@ -18,6 +18,7 @@
   --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --head: Bahnschrift, "DIN Alternate", "Segoe UI Variable Display", system-ui, sans-serif;
   --mono: Consolas, "Cascadia Mono", ui-monospace, Menlo, monospace;
+  --out: cubic-bezier(.22, 1, .36, 1);
 }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
@@ -213,7 +214,7 @@ output { font: 13px var(--mono); font-variant-numeric: tabular-nums; white-space
 
 .tip, .balloon, .menu { position: absolute; bottom: calc(100% + 10px); left: 0; background: #2b2b2b; border: 1px solid #4a4a4a; color: var(--hi); z-index: 4; max-width: 100%; }
 .tip { font-size: 16px; line-height: 1.4; padding: 8px 12px; white-space: pre-wrap; width: max-content; max-width: min(540px, 100%); pointer-events: none; border-radius: 4px; overflow-wrap: anywhere; }
-.balloon { left: auto; right: 0; width: min(400px, 100%); padding: 14px 16px; font-size: 15px; z-index: 5; border-radius: 6px; animation: rise .16s ease-out; }
+.balloon { left: auto; right: 0; width: min(400px, 100%); padding: 14px 16px; font-size: 15px; z-index: 5; border-radius: 6px; }
 .balloon b { display: block; }
 .menu { min-width: 272px; padding: 4px; z-index: 6; border-radius: 6px; box-shadow: 0 8px 24px #000a; }
 .menu button { display: block; width: 100%; text-align: left; padding: 7px 14px; font-size: 15px; border-radius: 4px; }
@@ -422,11 +423,27 @@ output { font: 13px var(--mono); font-variant-numeric: tabular-nums; white-space
 .go:hover { background: #fff; }
 .final-go .star-border .go { background: none; color: var(--hi); }
 
-/* Enter once, without concealing content before the observer starts or during quick navigation. */
+/* Blocks enter once, as they reach the screen. bits.js adds .reveal, so without it nothing is
+   hidden. A block with the focus or in the target of a link shows at once. */
 @media (prefers-reduced-motion: no-preference) {
-  .rise.in { animation: arrive .46s cubic-bezier(.2,.75,.25,1) backwards; }
+  @media screen { .reveal .rise:not(.in, :focus-within, :target) { opacity: 0; } }
+  .rise.in { animation: arrive .7s var(--out) backwards; }
   .rise.in:focus-within, .part:target .rise { animation-duration: 0s; animation-delay: 0s; }
-  @keyframes arrive { from { opacity: .28; translate: 0 14px; } }
+  @keyframes arrive { from { opacity: 0; translate: 0 32px; } }
+  /* The first screen builds up from its title. */
+  .top, .pitch > * { animation: arrive .7s var(--out) backwards; }
+  .top { animation-name: fade; }
+  .pitch > :nth-child(2) { animation-delay: .09s; }
+  .pitch > :nth-child(3) { animation-delay: .18s; }
+  @keyframes fade { from { opacity: 0; } }
+  /* What the demo and the page open and close. */
+  .screen :is(.tip, .menu, .balloon, .window) { transition: opacity .16s ease, translate .16s var(--out), scale .16s var(--out), display .16s allow-discrete; }
+  .screen :is(.tip, .menu, .balloon, .window)[hidden] { opacity: 0; pointer-events: none; }
+  .screen :is(.tip, .menu, .balloon)[hidden] { translate: 0 6px; }
+  .screen .window[hidden] { scale: .92; }
+  @starting-style { .screen :is(.tip, .menu, .balloon):not([hidden]) { opacity: 0; translate: 0 6px; } }
+  button, a, .go { transition: background-color .15s ease, border-color .15s ease, color .15s ease, text-decoration-color .15s ease; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .24s; }
   .card.in .dots > span, .lead.in .sizes > svg { animation: appear .36s ease-out backwards; }
   :is(.card.in .dots, .lead.in .sizes) > :nth-child(2) { animation-delay: 45ms; }
   :is(.card.in .dots, .lead.in .sizes) > :nth-child(3) { animation-delay: 90ms; }
@@ -447,7 +464,7 @@ output { font: 13px var(--mono); font-variant-numeric: tabular-nums; white-space
   @keyframes trace { from { stroke-dashoffset: 200; } }
 }
 @media (min-width: 721px) and (prefers-reduced-motion: no-preference) {
-  .cards .card.in:nth-child(even), .lead + .body > .rise.in:first-child, .lead + .limits.in { animation-delay: 65ms; }
+  .cards .card.in:nth-child(even), .lead + .body > .rise.in, .lead + .limits.in { animation-delay: .1s; }
 }
 
 @media (min-width: 1000px) and (max-height: 780px) {
