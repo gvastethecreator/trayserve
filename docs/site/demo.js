@@ -536,25 +536,6 @@
   });
 
   // --- The rest of the page --------------------------------------------------------------------
-  const cases = $("#cases");
-  const press = $("#press");
-  function showStopResult(stopped) {
-    cases.classList.toggle("stopped", stopped);
-    $(".project-icon", cases).dataset.dot = stopped ? "gray" : "ok";
-    for (const [i, result] of cases.querySelectorAll(".result").entries()) {
-      result.textContent = stopped ? "Stopped" : "Running";
-    }
-    $("span", press).textContent = stopped ? "Reset" : "Try Stop";
-  }
-  showStopResult(false);
-  press.onclick = () => {
-    const stopped = !cases.classList.contains("stopped");
-    showStopResult(stopped);
-    $("#stop-result").textContent = stopped
-      ? "All three stopped, each with its child processes."
-      : "All three examples are running again.";
-  };
-
   for (const b of document.querySelectorAll("[data-copy]")) {
     const label = $("span", b);
     const original = label.textContent;
@@ -594,7 +575,7 @@
   tick();
 
   document.documentElement.classList.add("js");
-  for (const n of [form, press, $("#projects"), $("#hero-install"), $(".prompt")]) n.hidden = false;
+  for (const n of [form, $("#projects"), $("#hero-install"), $(".prompt")]) n.hidden = false;
   // For the guide that plays the demo by itself (guide.js).
   Object.assign(globalThis.trayDemo, {
     servers, open, showMenu, closeMenu, menu,

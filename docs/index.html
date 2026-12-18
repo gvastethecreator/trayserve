@@ -149,7 +149,7 @@
       <div class="card-in">
         <div class="art menu-art" aria-hidden="true"><span>Open shop</span><span class="sep"></span><span class="off">Start</span><span>Restart</span><span class="pick">Stop</span><span class="off">Runs: bun run dev</span></div>
         <h3>Server controls</h3>
-        <p>Set a start command to enable these controls. <a href="#stop">What does Stop close?</a></p>
+        <p>Set a start command to enable these controls. Stop ends whatever listens on the port, whoever started it, so give each server its own port. Closing trayserve leaves the servers running.</p>
       </div>
     </article>
     <article class="card rise" data-island="glow" data-color="#d2d2d2" data-hsl="0 0 82">
@@ -237,7 +237,7 @@
 <section class="wrap part" id="add" aria-labelledby="add-title">
   <div class="lead rise">
     <h2 id="add-title">Add it to a project</h2>
-    <p>Run these commands in your project with its local URL. Commit the <code>tray/</code> folder. Use an <code>.ico</code> or square <code>.png</code> up to 2048 px, or keep the default icon.</p>
+    <p>Give your agent the prompt, or run three commands with your server’s address. Commit the <code>tray/</code> folder. Use an <code>.ico</code> or square <code>.png</code> up to 2048 px, or keep the default icon.</p>
     <div class="oses" role="group" aria-label="Your system" hidden><button type="button" data-pick="win"><svg aria-hidden="true"><use href="#os-win"/></svg>Windows</button><button type="button" data-pick="mac"><svg aria-hidden="true"><use href="#os-mac"/></svg>macOS</button><button type="button" data-pick="linux"><svg aria-hidden="true"><use href="#os-linux"/></svg>Linux</button></div>
     <ul class="stats">
       <li><b data-on="win"><span data-island="count" data-to="380" data-suffix=" KB">380 KB</span></b><b data-on="mac"><span data-island="count" data-to="550" data-suffix=" KB">550 KB</span></b><b data-on="linux"><span data-island="count" data-to="1.7" data-decimals="1" data-suffix=" MB">1.7 MB</span></b><span>one program<span data-on="mac linux">, in preview</span></span></li>
@@ -246,108 +246,33 @@
     </ul>
     <div class="sizes" aria-hidden="true"><svg class="project-icon" data-dot="ok"><use href="#icon-notes"/></svg><svg class="project-icon" data-dot="warn"><use href="#icon-shop"/></svg><svg class="project-icon" data-dot="fail"><use href="#icon-neutral"/></svg><svg class="project-icon" data-dot="gray"><use href="#icon-photos"/></svg></div>
   </div>
-  <div class="body">
-    <div class="code rise">
-      <button type="button" data-copy="steps"><svg aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
-      <!-- The install command lives only here. The first screen and the copy buttons read it from this line. -->
-      <pre id="steps"><code><span id="install">npm install -D trayserve</span>
-npx trayserve init http://localhost:3000
-npx trayserve</code></pre>
-    </div>
-    <div class="toml rise">
-      <p class="file">tray/tray.toml</p>
-      <pre><code>url  = "http://localhost:3000/"
-icon = "icon.ico"</code></pre>
-      <p>Edits take effect at the next check.</p>
-      <pre><code>health = "http://localhost:3000/health"
-start  = ["npm", "run", "dev"]</code></pre>
-      <p>Optional health URL and start command. <code>init</code> detects a <code>dev</code> or <code>start</code> script. <a href="https://github.com/gvastethecreator/trayserve#configuration">All settings</a></p>
-    </div>
-    <div class="toml rise">
-      <p class="file">Front end and API, one icon</p>
-      <pre><code>icon = "icon.ico"
-
-[web]
-url   = "http://localhost:5173/"
-start = ["npm", "run", "dev:web"]
-
-[api]
-url   = "http://localhost:3000/"
-start = ["npm", "run", "dev:api"]</code></pre>
-      <p>One section per server, up to six, each on its own port. The dot shows the worst state, the tooltip a line per server, and the menu starts or stops one or all.</p>
-    </div>
-    <div class="other rise">
-      <h3>Launch with your project</h3>
-      <p>Add trayserve to your dev script. Running it twice won’t duplicate the icon.</p>
-      <div class="code">
-        <button type="button" data-copy="chain"><svg aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
-        <pre id="chain"><code>"dev": "trayserve &amp;&amp; vite"</code></pre>
-      </div>
-      <p>For automatic startup, check <b><span data-on="win">Show when Windows starts</span><span data-on="mac">Open at login</span><span data-on="linux">Show at login</span></b> in the project’s menu.</p>
-    </div>
-    <div class="other rise" id="agents">
-      <h3>Using a coding agent?</h3>
-      <p>Paste this prompt into your agent. <a href="llms.txt">Read the instructions</a></p>
+  <div class="body steps">
+    <div class="rise" id="agents">
+      <h3>Ask your agent <a href="llms.txt">What it reads</a></h3>
       <div class="code">
         <button type="button" data-copy="agent"><svg aria-hidden="true"><use href="#copy"/></svg><span>Copy prompt</span></button>
         <pre id="agent"><code>Add trayserve to this project. Follow https://trayserve.gvaste.dev/llms.txt</code></pre>
       </div>
     </div>
-    <div class="other rise">
-      <h3>Without a package dependency</h3>
-      <div data-on="win">
-        <p>Copy <a href="https://github.com/gvastethecreator/trayserve/tree/main/template"><code>template/</code></a> into it as <code>tray/</code>, set your address in <code>tray.toml</code> and run this. The script verifies the download’s SHA256.</p>
-        <div class="code">
-          <button type="button" data-copy="ps"><svg aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
-          <pre id="ps"><code>powershell -ExecutionPolicy Bypass -File tray\get.ps1</code></pre>
-        </div>
-      </div>
-      <div data-on="mac linux">
-        <p>With Node.js 18 or later, run it in the project without adding a package. Commit the <code>tray/</code> folder it creates.</p>
-        <div class="code">
-          <button type="button" data-copy="npx"><svg aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
-          <pre id="npx"><code>npx -y trayserve init http://localhost:3000
-npx -y trayserve</code></pre>
-        </div>
+    <div class="rise">
+      <h3>Or run it yourself</h3>
+      <div class="code">
+        <button type="button" data-copy="steps"><svg aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
+        <!-- The install command lives only here. The first screen and the copy buttons read it from this line. -->
+        <pre id="steps"><code><span id="install">npm install -D trayserve</span>
+npx trayserve init http://localhost:3000
+npx trayserve</code></pre>
       </div>
     </div>
-  </div>
-</section>
-
-<section class="wrap part" id="stop" aria-labelledby="stop-title">
-  <div class="lead rise">
-    <div>
-      <h2 id="stop-title">What does Stop close?</h2>
-      <p>The server on its port, whoever started it. Try these three scenarios on port <code>5173</code>.</p>
-    </div>
-    <button type="button" class="press" id="press" aria-controls="cases" hidden>
-      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path d="M3 9a7 7 0 1 1 2 6M3 3v6h6"/></svg>
-      <span>Try Stop</span>
-    </button>
-  </div>
-  <div class="body">
-    <ol class="cases rise stopped" id="cases">
-      <li>
-        <h3><svg class="project-icon" data-dot="gray" aria-hidden="true"><use href="#icon-shop"/></svg>From the tray</h3>
-        <div class="process"><code>npm run dev</code><code>node server.js</code></div>
-        <strong class="result">Stopped</strong>
-        <p>Stop ends the server and its child processes.</p>
-      </li>
-      <li>
-        <h3><svg aria-hidden="true"><use href="#terminal"/></svg>From a terminal</h3>
-        <div class="process"><code>npm run dev</code><code>node server.js</code></div>
-        <strong class="result">Still running</strong>
-        <p>You ran it yourself. Stop ends it all the same, with its child processes.</p>
-      </li>
-      <li>
-        <h3><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="4" width="28" height="24" rx="4" fill="#393939" stroke="#bbb" stroke-width="1.5"/><path d="M2 11h28M6 7.5h2m2 0h2m2 0h2" stroke="#ccc" stroke-width="1.5"/><path d="M9 19h4l2-4 3 8 2-4h3" fill="none" stroke="#eee" stroke-width="1.8"/></svg>Another app</h3>
-        <div class="process"><code>python app.py</code><span>PID 9120</span></div>
-        <strong class="result">Still running</strong>
-        <p>Whatever listens on the port is closed, without asking. Give each server its own port.</p>
-      </li>
-    </ol>
-    <p class="sr" id="stop-result" role="status"></p>
-    <p class="aside"><b>Close trayserve</b> removes the icon and leaves the servers running.</p>
+    <dl class="tips rise">
+      <dt>With your project</dt>
+      <dd><code>"dev": "trayserve &amp;&amp; vite"</code>, or check <b><span data-on="win">Show when Windows starts</span><span data-on="mac">Open at login</span><span data-on="linux">Show at login</span></b> in its menu.</dd>
+      <dt>Several servers</dt>
+      <dd>One <code>[section]</code> per server in <code>tray.toml</code>, under one icon. <a href="https://github.com/gvastethecreator/trayserve#configuration">All settings</a></dd>
+      <dt>No dependency</dt>
+      <dd data-on="win">Copy <a href="https://github.com/gvastethecreator/trayserve/tree/main/template"><code>template/</code></a> as <code>tray/</code> and run <code>tray\get.ps1</code>. It checks the download’s SHA256.</dd>
+      <dd data-on="mac linux">Run <code>npx -y trayserve init</code> with your address, then <code>npx -y trayserve</code>.</dd>
+    </dl>
   </div>
 </section>
 
