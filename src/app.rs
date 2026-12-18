@@ -1,0 +1,704 @@
+//! What the icon does, the same on every system: the checks, Start, Stop and the menu. The `ui`
+//! module of each system only draws it.
+
+use crate::ui;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant, SystemTime};
+use trayserve::config::{self, Config, Server};
+use trayserve::icon;
+use trayserve::proc::{self, Child, Stop};
+use trayserve::status::{self, Dot, Phase};
+
+const START_GRACE: Duration = Duration::from_secs(60);
+
+/// What to do, to one server (its index) or to all (`None`).
+enum Cmd {
+    Start(Option<usize>),
+    Restart(Option<usize>),
+    Stop(Option<usize>),
+}
+
+struct Ctx {
+    cfg: Mutex<Config>,
+    path: PathBuf,
+    tx: Mutex<Sender<Cmd>>,
+}
+
+static CTX: OnceLock<Ctx> = OnceLock::new();
+
+/// What the menu needs from the worker about each server.
+#[derive(Clone, Copy, Default)]
+struct Seen {
+    /// It answers with a 2xx.
+    up: bool,
+    /// The server this icon started still runs.
+    ours: bool,
+    /// Its state in words.
+    word: &'static str,
+}
+
+static SEEN: Mutex<Vec<Seen>> = Mutex::new(Vec::new());
+
+/// What a menu entry does: to one server (its index) or to all (`None`). The numbers are the
+/// Windows command ids: scripts send Quit (5) to an icon to close it cleanly, and the smoke test
+/// sends the others.
+#[derive(Clone, Copy, Debug)]
+pub enum Action {
+    Open(usize),
+    Start(Option<usize>),
+    Restart(Option<usize>),
+    Stop(Option<usize>),
+    Quit,
+    AtLogin,
+}
+
+/// The ids of one server's entries start here, four per server.
+const SERVER_IDS: usize = 16;
+
+#[cfg_attr(target_os = "linux", allow(dead_code))]
+impl Action {
+    pub fn id(&self) -> usize {
+        let one = |i: usize, k: usize| SERVER_IDS + 4 * i + k;
+        match *self {
+            Action::Open(0) => 1,
+            Action::Start(None) => 2,
+            Action::Restart(None) => 3,
+            Action::Stop(None) => 4,
+            Action::Quit => 5,
+            Action::AtLogin => 7,
+            Action::Open(i) => one(i, 0),
+            Action::Start(Some(i)) => one(i, 1),
+            Action::Restart(Some(i)) => one(i, 2),
+            Action::Stop(Some(i)) => one(i, 3),
+        }
+    }
+
+    pub fn from_id(id: usize) -> Option<Action> {
+        Some(match id {
+            1 => Action::Open(0),
+            2 => Action::Start(None),
+            3 => Action::Restart(None),
+            4 => Action::Stop(None),
+            5 => Action::Quit,
+            7 => Action::AtLogin,
+            n if n >= SERVER_IDS => {
+                let i = Some((n - SERVER_IDS) / 4);
+                match (n - SERVER_IDS) % 4 {
+                    0 => Action::Open((n - SERVER_IDS) / 4),
+                    1 => Action::Start(i),
+                    2 => Action::Restart(i),
+                    _ => Action::Stop(i),
+                }
+            }
+            _ => return None,
+        })
+    }
+}
+
+pub enum Item {
+    Line,
+    Entry {
+        label: String,
+        /// None: a line of text that does nothing.
+        action: Option<Action>,
+        enabled: bool,
+        /// Some: a check mark, on or off.
+        checked: Option<bool>,
+    },
+    /// A submenu: one server of several.
+    Sub {
+        label: String,
+        items: Vec<Item>,
+    },
+}
+
+fn entry(label: impl Into<String>, action: Action, enabled: bool) -> Item {
+    Item::Entry {
+        label: label.into(),
+        action: Some(action),
+        enabled,
+        checked: None,
+    }
+}
+
+fn text(label: String) -> Item {
+    Item::Entry {
+        label,
+        action: None,
+        enabled: false,
+        checked: None,
+    }
+}
+
+/// One server as the menu sees it.
+#[derive(Clone, Copy)]
+struct View {
+    up: bool,
+    /// Something runs on its port: the server this icon started, or one started elsewhere.
+    running: bool,
+    start: bool,
+}
+
+/// Start, Restart and Stop of one server, and what it runs.
+fn controls(s: &Server, v: View, i: Option<usize>) -> Vec<Item> {
+    let mut m = Vec::new();
+    if v.start {
+        m.push(entry("Start", Action::Start(i), !(v.up || v.running)));
+        m.push(entry("Restart", Action::Restart(i), v.running));
+    }
+    if v.start || v.running {
+        m.push(entry("Stop", Action::Stop(i), v.running));
+    }
+    if v.start {
+        let cmd: String = s.start.join(" ").chars().take(90).collect();
+        m.push(text(format!("Runs: {cmd}")));
+    }
+    m
+}
+
+/// The menu as it should look now.
+pub fn menu() -> Vec<Item> {
+    let Some(ctx) = CTX.get() else {
+        return Vec::new();
+    };
+    let cfg = ctx.cfg.lock().unwrap().clone();
+    let seen = SEEN.lock().unwrap().clone();
+    let views: Vec<View> = cfg
+        .servers
+        .iter()
+        .enumerate()
+        .map(|(i, s)| {
+            let seen = seen.get(i).copied().unwrap_or_default();
+            // A server started in a terminal listens too, and Stop ends it as well.
+            let running = seen.ours || proc::listeners(s.health.port).iter().any(|p| *p > 4);
+            View {
+                up: seen.up,
+                running,
+                start: !s.start.is_empty(),
+            }
+        })
+        .collect();
+    let mut m = Vec::new();
+    if let [s] = &cfg.servers[..] {
+        m.push(entry(format!("Open {}", cfg.name), Action::Open(0), true));
+        let c = controls(s, views[0], None);
+        if !c.is_empty() {
+            m.push(Item::Line);
+        }
+        m.extend(c);
+    } else {
+        for (i, s) in cfg.servers.iter().enumerate() {
+            m.push(entry(format!("Open {}", s.name), Action::Open(i), true));
+        }
+        m.push(Item::Line);
+        if views.iter().any(|v| v.start) {
+            let can_start = views.iter().any(|v| v.start && !(v.up || v.running));
+            let can_restart = views.iter().any(|v| v.start && v.running);
+            m.push(entry("Start all", Action::Start(None), can_start));
+            m.push(entry("Restart all", Action::Restart(None), can_restart));
+        }
+        m.push(entry(
+            "Stop all",
+            Action::Stop(None),
+            views.iter().any(|v| v.running),
+        ));
+        for (i, (s, v)) in cfg.servers.iter().zip(&views).enumerate() {
+            let mut items = controls(s, *v, Some(i));
+            if items.is_empty() {
+                items.push(text("Add start to tray.toml to start it here".into()));
+            }
+            let word = seen.get(i).map_or("no data", |s| s.word);
+            m.push(Item::Sub {
+                label: format!("{} · {word}", s.name),
+                items,
+            });
+        }
+    }
+    m.push(Item::Line);
+    m.push(Item::Entry {
+        label: ui::AT_LOGIN.into(),
+        action: Some(Action::AtLogin),
+        enabled: true,
+        checked: Some(proc::autostart_is_on(&ctx.path)),
+    });
+    m.push(Item::Line);
+    m.push(entry("Close trayserve", Action::Quit, true));
+    m
+}
+
+/// Does what a menu entry says. Runs on the thread of the menu.
+pub fn act(a: Action) {
+    let Some(ctx) = CTX.get() else {
+        return;
+    };
+    let cfg = ctx.cfg.lock().unwrap().clone();
+    let send = |c: Cmd| {
+        let _ = ctx.tx.lock().unwrap().send(c);
+    };
+    match a {
+        Action::Open(i) => {
+            if let Some(s) = cfg.servers.get(i) {
+                ui::open_url(&s.url);
+            }
+        }
+        Action::Start(i) => send(Cmd::Start(i)),
+        Action::Restart(i) => send(Cmd::Restart(i)),
+        Action::Stop(i) => send(Cmd::Stop(i)),
+        Action::AtLogin => {
+            let r = if proc::autostart_is_on(&ctx.path) {
+                proc::autostart_off(&ctx.path)
+            } else {
+                let exe = std::env::current_exe().unwrap_or_default();
+                proc::autostart_on(&cfg.id, &exe, &ctx.path)
+            };
+            if let Err(e) = r {
+                ui::say(&cfg.name, &e);
+            }
+        }
+        Action::Quit => ui::quit(),
+    }
+}
+
+/// The tray picture at `size` px, BGRA: the project's icon, or trayserve's own, with the dot.
+pub fn picture(cfg: &Config, size: usize, dot: Dot) -> Vec<u8> {
+    let mut px = icon::load_base(&cfg.icon, size).unwrap_or_else(|| icon::own_icon(size));
+    icon::overlay(&mut px, size, dot);
+    px
+}
+
+/// The dot and the tooltip of `cfg` before the first check.
+pub fn first_look(cfg: &Config) -> (Dot, String) {
+    look(cfg, &vec![Phase::Unknown; cfg.servers.len()])
+}
+
+/// The dot and the tooltip for the phase of each server.
+fn look(cfg: &Config, phases: &[Phase]) -> (Dot, String) {
+    match phases {
+        [p] => (status::dot(p), status::tooltip(&cfg.name, p)),
+        _ => (
+            status::worst(phases.iter().map(status::dot)),
+            status::tooltip_all(
+                &cfg.name,
+                cfg.servers.iter().map(|s| s.name.as_str()).zip(phases),
+            ),
+        ),
+    }
+}
+
+/// Shows the icon and runs until Quit.
+pub fn run(cfg: Config, path: PathBuf) {
+    let (tx, rx) = channel();
+    let _ = CTX.set(Ctx {
+        cfg: Mutex::new(cfg.clone()),
+        path: path.clone(),
+        tx: Mutex::new(tx),
+    });
+    let c = cfg.clone();
+    ui::run(&cfg, move || {
+        std::thread::spawn(move || worker(c, path, rx));
+    });
+}
+
+/// When the config and the icon were last written.
+type Stamp = [Option<SystemTime>; 2];
+
+fn stamp(path: &Path, icon: &Path) -> Stamp {
+    [path, icon].map(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
+}
+
+/// One server and what the icon knows about it.
+struct Run {
+    cfg: Server,
+    /// The title of its messages: the project, and the server when there are several.
+    title: String,
+    notify: bool,
+    record: PathBuf,
+    child: Option<Child>,
+    stopped: bool,
+    seen_up: bool,
+    starting_until: Option<Instant>,
+    /// Set by Restart, so that the next answer says "restarted" and not "started".
+    restarting: bool,
+    failed: Option<String>,
+    phase: Phase,
+}
+
+impl Run {
+    fn new(cfg: Server, path: &Path) -> Run {
+        let record = proc::record(path, cfg.section.then_some(cfg.name.as_str()));
+        Run {
+            child: Child::recall(&record),
+            record,
+            cfg,
+            title: String::new(),
+            notify: true,
+            stopped: false,
+            seen_up: false,
+            starting_until: None,
+            restarting: false,
+            failed: None,
+            phase: Phase::Unknown,
+        }
+    }
+
+    fn port(&self) -> u16 {
+        self.cfg.health.port
+    }
+
+    fn ours(&self) -> bool {
+        self.child.as_ref().is_some_and(|c| c.exited().is_none())
+    }
+
+    fn say(&self, text: &str) {
+        ui::say(&self.title, text);
+    }
+
+    /// A notification about a change, unless `notify = false`.
+    fn note(&self, text: &str) {
+        if self.notify {
+            self.say(text);
+        }
+    }
+
+    /// Takes the new phase, and says what changed if it matters.
+    fn set(&mut self, p: Phase) {
+        let report = |p: &Phase| match p {
+            Phase::Up(r) => r.text.clone().map(|t| format!(": {t}")).unwrap_or_default(),
+            _ => String::new(),
+        };
+        let note = match (&self.phase, &p) {
+            (Phase::Starting, Phase::Up(_)) if self.restarting => Some("Restarted.".to_string()),
+            (Phase::Starting, Phase::Up(_)) => Some("Started.".to_string()),
+            (Phase::Down { red: true, .. }, Phase::Up(_)) => Some("Answers again.".to_string()),
+            (Phase::Up(_), Phase::Down { .. }) => Some("Stopped answering.".to_string()),
+            // The server's own status changed: ok, warning, failing.
+            (Phase::Up(_), Phase::Up(_)) if status::dot(&self.phase) != status::dot(&p) => {
+                Some(format!("Now {}{}", status::word(&p), report(&p)))
+            }
+            _ => None,
+        };
+        if matches!(p, Phase::Up(_) | Phase::Down { .. }) {
+            self.restarting = false;
+        }
+        self.phase = p;
+        if let Some(n) = note {
+            self.note(&n);
+        }
+    }
+
+    /// The state that follows from `probe`, an answer that has just arrived.
+    fn show(&mut self, probe: Option<status::Probe>) {
+        if let Some(p) = &probe
+            && (200..300).contains(&p.code)
+        {
+            self.stopped = false;
+            self.seen_up = true;
+            self.starting_until = None;
+            self.failed = None;
+            return self.set(Phase::Up(status::report(p)));
+        }
+        if let Some(until) = self.starting_until {
+            let code = self
+                .child
+                .as_ref()
+                .and_then(|c| c.exited())
+                .filter(|c| *c != 0);
+            // Said once, when it fails: the tooltip alone is easy to miss.
+            if let Some(c) = code {
+                self.starting_until = None;
+                self.failed = Some(format!("ended with code {c}"));
+                self.say(&format!(
+                    "Start ended with code {c}. To see why, run {} in {}",
+                    self.cfg.start.join(" "),
+                    self.cfg.cwd.display()
+                ));
+            } else if Instant::now() > until {
+                self.starting_until = None;
+                self.failed = Some("did not start in 60 s".into());
+                self.say(&format!(
+                    "Started, but nothing answered on port {} in 60 s. Is that the port in tray.toml?",
+                    self.port()
+                ));
+            } else {
+                return self.set(Phase::Starting);
+            }
+        }
+        // Something answers, but not with a 2xx: say which code, or it looks dead.
+        let http = probe.map(|p| format!("answers HTTP {}, only 2xx counts", p.code));
+        let p = if let Some(why) = self.failed.clone() {
+            Phase::Down {
+                red: true,
+                detail: Some(why),
+            }
+        } else if self.stopped {
+            Phase::Stopped
+        } else {
+            Phase::Down {
+                red: self.seen_up,
+                detail: http,
+            }
+        };
+        self.set(p);
+    }
+
+    fn start(&mut self) {
+        if self.cfg.start.is_empty() {
+            return;
+        }
+        // One request serves both: the check here and the state shown after it.
+        let probe = status::probe(&self.cfg.health);
+        if probe.as_ref().is_some_and(|p| (200..300).contains(&p.code)) {
+            self.say("It is already responding.");
+            return self.show(probe);
+        }
+        let running = self.child.as_ref().filter(|c| c.exited().is_none());
+        let why = match running {
+            Some(c) => Some(format!(
+                "It was already started and still runs: process {}. Use Restart or Stop.",
+                c.pid
+            )),
+            None => proc::taken(self.port()),
+        };
+        if let Some(why) = why {
+            self.say(&why);
+            return self.show(probe);
+        }
+        match Child::spawn(&self.cfg.start, &self.cfg.cwd) {
+            Ok(c) => {
+                c.save(&self.record);
+                self.child = Some(c);
+                self.stopped = false;
+                self.failed = None;
+                self.starting_until = Some(Instant::now() + START_GRACE);
+                self.set(Phase::Starting);
+            }
+            Err(e) => {
+                self.failed = Some(e.clone());
+                self.say(&e);
+                self.show(probe);
+            }
+        }
+    }
+
+    /// Ends the server, whoever started it. False when it would not end.
+    fn stop(&mut self, quiet: bool) -> bool {
+        let port = self.port();
+        match proc::stop(&mut self.child, &self.record, port) {
+            Stop::Killed => {
+                // On purpose, so gray, not red.
+                self.stopped = true;
+                self.starting_until = None;
+                self.failed = None;
+                self.set(Phase::Stopped);
+                if !quiet {
+                    self.note("Stopped.");
+                }
+                true
+            }
+            Stop::Nothing => {
+                if !quiet {
+                    self.say(&format!("Nothing is listening on port {port}."));
+                }
+                self.show(status::probe(&self.cfg.health));
+                true
+            }
+            Stop::Refused(why) => {
+                self.say(&why);
+                false
+            }
+        }
+    }
+
+    /// Waits up to 5 s for the port to be free after a stop.
+    fn wait_free(&self) {
+        for _ in 0..25 {
+            if proc::listeners(self.port()).is_empty() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(200));
+        }
+    }
+}
+
+struct Worker {
+    cfg: Config,
+    path: PathBuf,
+    stamp: Stamp,
+    runs: Vec<Run>,
+}
+
+impl Worker {
+    /// Shows the state of every server, and tells the menu.
+    fn draw(&self) {
+        let phases: Vec<Phase> = self.runs.iter().map(|r| r.phase.clone()).collect();
+        let (dot, tip) = look(&self.cfg, &phases);
+        *SEEN.lock().unwrap() = self
+            .runs
+            .iter()
+            .map(|r| Seen {
+                up: matches!(r.phase, Phase::Up(_)),
+                ours: r.ours(),
+                word: status::word(&r.phase),
+            })
+            .collect();
+        ui::show(&self.cfg, dot, &tip);
+    }
+
+    /// Gives every server the title and the notify choice of the current config.
+    fn label(&mut self) {
+        let several = self.runs.len() > 1;
+        for r in &mut self.runs {
+            r.title = if several {
+                format!("{} · {}", self.cfg.name, r.cfg.name)
+            } else {
+                self.cfg.name.clone()
+            };
+            r.notify = self.cfg.notify;
+        }
+    }
+
+    /// Takes an edited `tray.toml` or icon without a restart. The `id` stays: it names this copy.
+    /// A server keeps what the icon knows about it while its section keeps its name.
+    fn reload(&mut self) {
+        let now = stamp(&self.path, &self.cfg.icon);
+        // Only the config has to be there: the edit may be that the old icon was replaced.
+        if now == self.stamp || now[0].is_none() {
+            return;
+        }
+        self.stamp = now;
+        match config::load(&self.path) {
+            Ok(mut new) => {
+                new.id = std::mem::take(&mut self.cfg.id);
+                self.stamp = stamp(&self.path, &new.icon);
+                let mut old = std::mem::take(&mut self.runs);
+                for s in &new.servers {
+                    let same = |r: &Run| {
+                        r.cfg.section == s.section && (!s.section || r.cfg.name == s.name)
+                    };
+                    self.runs.push(match old.iter().position(same) {
+                        Some(i) => {
+                            let mut r = old.swap_remove(i);
+                            r.cfg = s.clone();
+                            r
+                        }
+                        None => Run::new(s.clone(), &self.path),
+                    });
+                }
+                if let Some(c) = CTX.get() {
+                    *c.cfg.lock().unwrap() = new.clone();
+                }
+                self.cfg = new;
+                self.label();
+                ui::reset();
+            }
+            Err(e) => ui::say(&self.cfg.name, &format!("tray.toml, {e}")),
+        }
+    }
+
+    /// Checks every server at once: each may take up to its timeout.
+    fn poll(&mut self) {
+        let urls: Vec<_> = self.runs.iter().map(|r| r.cfg.health.clone()).collect();
+        let probes: Vec<_> = std::thread::scope(|s| {
+            let jobs: Vec<_> = urls.iter().map(|u| s.spawn(|| status::probe(u))).collect();
+            jobs.into_iter().map(|j| j.join().ok().flatten()).collect()
+        });
+        for (r, p) in self.runs.iter_mut().zip(probes) {
+            r.show(p);
+        }
+    }
+
+    /// The servers `i` names: one, or all.
+    fn pick(&self, i: Option<usize>) -> Vec<usize> {
+        match i {
+            Some(i) if i < self.runs.len() => vec![i],
+            Some(_) => Vec::new(),
+            None => (0..self.runs.len()).collect(),
+        }
+    }
+
+    fn start(&mut self, i: Option<usize>) {
+        for k in self.pick(i) {
+            let r = &mut self.runs[k];
+            // "Start all" leaves alone the servers that already run.
+            if i.is_none() && (matches!(r.phase, Phase::Up(_)) || r.ours()) {
+                continue;
+            }
+            r.start();
+        }
+    }
+
+    fn stop(&mut self, i: Option<usize>) {
+        for k in self.pick(i) {
+            let r = &mut self.runs[k];
+            // "Stop all" skips, without a word, the servers that are not running.
+            if i.is_none() && !r.ours() && proc::listeners(r.port()).is_empty() {
+                continue;
+            }
+            r.stop(false);
+        }
+    }
+
+    /// Stops, then starts again, the servers that have a start command.
+    fn restart(&mut self, i: Option<usize>) {
+        let picked: Vec<usize> = self
+            .pick(i)
+            .into_iter()
+            .filter(|&k| !self.runs[k].cfg.start.is_empty())
+            .collect();
+        let stopped: Vec<usize> = picked
+            .into_iter()
+            .filter(|&k| self.runs[k].stop(true))
+            .collect();
+        for k in stopped {
+            let r = &mut self.runs[k];
+            r.wait_free();
+            r.restarting = true;
+            r.start();
+        }
+    }
+}
+
+fn worker(cfg: Config, path: PathBuf, rx: Receiver<Cmd>) {
+    let mut w = Worker {
+        runs: cfg
+            .servers
+            .iter()
+            .map(|s| Run::new(s.clone(), &path))
+            .collect(),
+        stamp: stamp(&path, &cfg.icon),
+        path,
+        cfg,
+    };
+    w.label();
+    w.poll();
+    for r in &mut w.runs {
+        if r.cfg.autostart && r.child.is_none() && !matches!(r.phase, Phase::Up(_)) {
+            r.start();
+        }
+    }
+    w.draw();
+    let opened = Instant::now();
+    loop {
+        // The icon often opens just before its server (`trayserve && vite`): until it answers
+        // once, check every 2 s for the first minute instead of waiting a whole interval.
+        let early =
+            opened.elapsed() < START_GRACE && w.runs.iter().any(|r| !r.seen_up && !r.stopped);
+        let wait = if early || w.runs.iter().any(|r| r.starting_until.is_some()) {
+            Duration::from_secs(2)
+        } else {
+            Duration::from_secs(w.cfg.interval)
+        };
+        let event = rx.recv_timeout(wait);
+        w.reload();
+        match event {
+            Ok(Cmd::Start(i)) => w.start(i),
+            Ok(Cmd::Stop(i)) => w.stop(i),
+            Ok(Cmd::Restart(i)) => w.restart(i),
+            Err(RecvTimeoutError::Timeout) => w.poll(),
+            Err(RecvTimeoutError::Disconnected) => return,
+        }
+        w.draw();
+    }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "trayserve-site",
+  "private": true,
+  "description": "The animated parts of the landing in docs/. npm run build writes docs/site/bits.js and bits.css.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "preact": "11.3.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "simple-icons": "16.41.0"
+  }
+}

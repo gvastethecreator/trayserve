@@ -1,0 +1,112 @@
+# trayserve
+
+> A tray icon for one project's local dev servers, on Windows, macOS and Linux. Its colored dot shows if the server answers; hover shows a short text, click opens it in the browser, right-click starts, restarts or stops it. One `tray/` folder per project, committed to the repo. This file tells a coding agent how to add it to a project.
+
+Docs for people: https://github.com/gvastethecreator/trayserve#readme
+
+## Before you start
+
+- Systems: Windows x64 (and ARM through the x64 program), macOS Apple Silicon and Intel, Linux x64. macOS and Linux are a preview: built and tested on GitHub, not yet on a real desktop.
+- The npm package needs Node.js 18 or later. It holds the programs for all systems.
+- The icon shows on the desktop of whoever runs it. In a container, over SSH, in CI or in a cloud sandbox there is no tray: stop after the check (step 4) and tell the user what to run.
+- If `tray/tray.toml` already exists, the project already has trayserve: check it (step 4) and stop.
+
+## Steps
+
+1. **Find the address of the dev server.** Read the `dev` or `start` script in `package.json` and the framework config (`vite.config.*`, `next.config.*`, `astro.config.*`, `.env`, a `--port` flag). Common defaults: Vite 5173, Next.js 3000, Astro 4321, Create React App 3000, SvelteKit 5173, Django 8000, Flask 5000, Rails 3000. Only `http://localhost` and `http://127.0.0.1` are accepted, with an optional port and path. If you cannot tell the port, ask the user. A project with several servers (a front end and an API, say) gets one icon for all of them: see "Several servers" below.
+
+2. **Install it as a dev dependency**, with the package manager of the lockfile:
+   - npm: `npm install -D trayserve`
+   - pnpm: `pnpm add -D trayserve`
+   - yarn: `yarn add -D trayserve`
+   - bun: `bun add -d trayserve`
+
+   Projects without `package.json`: skip this step and use `npx -y trayserve` instead of `npx trayserve` below. On Windows without Node, copy https://github.com/gvastethecreator/trayserve/tree/main/template to `tray/`, set `url` in `tray/tray.toml`, and tell the user to run `powershell -ExecutionPolicy Bypass -File tray\get.ps1`.
+
+3. **Create the config:** `npx trayserve init http://localhost:5173` (your address). It creates `tray/tray.toml`, never overwrites a file, and exits with code 1 and a reason when it cannot work.
+   - It picks the project's own `.ico` or square `.png` (favicon, icon, logo) and copies a neutral `tray/icon.ico` if none is readable. To choose one: `npx trayserve init <url> path/to/icon.png`. No SVG.
+   - If `package.json` has a `dev` or `start` script, it writes `start = ["<npm|pnpm|yarn|bun>", "run", "<dev|start>"]`, which adds Start, Restart and Stop to the menu.
+
+4. **Check it without opening anything:** `npx trayserve --check` (trayserve 0.1.1 or later). Exit code 0: the file, the icon and the `start` program are fine. 1: they are not, and it says why on stderr; fix it and check again. 2: an icon with the same `id` is already running, which is fine.
+
+5. **Commit the `tray/` folder.**
+
+6. **Show it**, only on the user's own desktop: `npx trayserve`. It returns at once and the icon keeps running; running it twice is fine. Then tell the user where to look:
+   - Windows 11 hides new icons behind the `^` arrow next to the clock: drag it out.
+   - macOS: in the menu bar. On a Mac with a notch, icons that do not fit are hidden.
+   - Linux: in the system tray. GNOME needs the AppIndicator extension: https://extensions.gnome.org/extension/615/appindicator-support/
+
+## Ask the user first
+
+- **Showing it with every `dev`:** `"dev": "trayserve && vite"`. If the project also runs where there is no desktop (containers, CI, SSH), `trayserve` fails there and stops the `&&` chain.
+- **Showing it when they sign in:** `npx trayserve --autostart on`, or the check in the icon's menu. It adds a login item to their system. Off: `npx trayserve --autostart off`, which also works after `tray/` is gone.
+- **`autostart = true` in `tray.toml`:** showing the icon then runs `start` without asking.
+- **A `start` command** that is not one of the project's own scripts. `start` runs on their machine, like a `package.json` script.
+
+## tray/tray.toml
+
+One `key = value` per line, a small subset of TOML. Paths are relative to `tray.toml` and cannot be network paths. Edits apply at the next check, without restarting the icon.
+
+```toml
+url  = "http://localhost:5173/"   # required: what a click opens
+icon = "../public/favicon.ico"    # required: .ico or .png, best square, up to 8 MB and 2048 px
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `health` | `url` | Address to check. Must answer 2xx within 1.5 seconds |
+| `interval` | `30` | Seconds between checks, 5 to 3600 |
+| `name` | project folder | Name in the tooltip and the menu |
+| `id` | host and port of `url` | One icon per `id`. Set it when two projects share a port. Close the icon after changing it |
+| `notify` | `true` | System notifications when a server starts, stops, restarts, stops answering, answers again or changes its `status`. `false` turns them off; errors always show |
+| `start` | none | Command that starts the server, as a list: `["npm", "run", "dev"]` |
+| `cwd` | project folder | Folder where `start` runs |
+| `autostart` | `false` | With `true`, showing the icon also starts the server if it does not answer |
+
+### Several servers
+
+Keep `icon`, `name`, `id`, `interval` and `notify` at the top. Give each server a `[name]` section with its own `url`, and `health`, `start`, `cwd`, `autostart` if needed. Up to 6 servers, each on its own port. `init` writes one server: add the sections by hand, then run `--check`.
+
+```toml
+icon = "../public/favicon.ico"
+
+[web]
+url   = "http://localhost:5173/"
+start = ["npm", "run", "dev:web"]
+
+[api]
+url   = "http://localhost:3000/"
+start = ["npm", "run", "dev:api"]
+```
+
+## Optional: a health endpoint that says more
+
+Any 2xx answer means "responding". If `health` returns JSON, these fields are used, all optional:
+
+```json
+{ "status": "warn", "text": "2 jobs waiting", "lines": ["Last backup: yesterday"] }
+```
+
+`status` is `ok`, `warn` or `fail`; any other value shows gray. `text` and each of up to two `lines` are cut at 60 characters, the whole tooltip at 127. Add an endpoint only if the user asks for one; point `health` at it.
+
+## Command line
+
+```
+trayserve init <url> [icon]          create tray/tray.toml
+trayserve [tray.toml]                show the icon (default: tray/tray.toml)
+trayserve --check [tray.toml]        check without showing anything: exit 0 fine, 1 not, 2 already running
+trayserve --autostart on|off [file]  show it, or stop showing it, when the user signs in
+trayserve --version
+```
+
+Errors go to stderr as `trayserve: <reason>` with exit code 1.
+
+## What Stop does
+
+Stop closes the server whoever started it: the one this icon started, then any other process that listens on the server's port, each with its child processes, without asking. Restart is Stop, then Start. Close trayserve closes the icon and leaves the servers running.
+
+## Remove it
+
+1. `npx trayserve --autostart off` if it shows at sign-in.
+2. Tell the user to close the icon (menu, Close trayserve).
+3. Remove `trayserve &&` from scripts, uninstall the package, delete `tray/`.
