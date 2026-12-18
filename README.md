@@ -24,7 +24,7 @@ To show the icon when you sign in, check **Show when Windows starts** in its men
 
 ### With a coding agent
 
-Tell your agent: `Add trayserve to this project. Follow https://gvastethecreator.github.io/trayserve/llms.txt`. That page says how to find the server's address, write and check `tray.toml`, and what to ask you before it changes your scripts or your login items.
+Tell your agent: `Add trayserve to this project. Follow https://trayserve.gvaste.dev/llms.txt`. That page says how to find the server's address, write and check `tray.toml`, and what to ask you before it changes your scripts or your login items.
 
 ### Projects without npm
 

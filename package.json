@@ -5,7 +5,7 @@
   "keywords": ["windows", "macos", "linux", "tray", "systray", "localhost", "dev-server", "status"],
   "license": "MIT",
   "author": "gvastethecreator",
-  "homepage": "https://gvastethecreator.github.io/trayserve/",
+  "homepage": "https://trayserve.gvaste.dev/",
   "repository": { "type": "git", "url": "git+https://github.com/gvastethecreator/trayserve.git" },
   "type": "module",
   "bin": { "trayserve": "bin/trayserve.js" },
