@@ -12,7 +12,7 @@ use objc2_app_kit::{
     NSImage, NSMenu, NSMenuItem, NSStatusBar, NSStatusItem, NSVariableStatusItemLength,
 };
 use objc2_foundation::{MainThreadMarker, NSObject, NSObjectProtocol, NSSize, NSString, ns_string};
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
 use trayserve::config::Config;
 use trayserve::status::Dot;
 
@@ -25,6 +25,8 @@ const PX: usize = 36;
 thread_local! {
     static ITEM: OnceCell<Retained<NSStatusItem>> = const { OnceCell::new() };
     static TARGET: OnceCell<Retained<Target>> = const { OnceCell::new() };
+    /// The config that the last menu shows.
+    static SHOWN: RefCell<Option<Config>> = const { RefCell::new(None) };
 }
 
 define_class!(
@@ -50,7 +52,7 @@ define_class!(
             if menu {
                 popup(mtm);
             } else {
-                app::act(Action::Open(0));
+                app::act(Action::Open(0), None);
             }
         }
 
@@ -58,7 +60,8 @@ define_class!(
         #[unsafe(method(chose:))]
         fn chose(&self, sender: &NSMenuItem) {
             if let Some(a) = Action::from_id(sender.tag() as usize) {
-                app::act(a);
+                let cfg = SHOWN.with_borrow(|c| c.clone());
+                app::act(a, cfg.as_ref());
             }
         }
     }
@@ -136,10 +139,14 @@ fn fill(mtm: MainThreadMarker, menu: &NSMenu, items: Vec<Item>, target: &AnyObje
 
 /// Builds the menu from scratch and shows it under the icon.
 fn popup(mtm: MainThreadMarker) {
+    let Some((items, cfg)) = app::menu() else {
+        return;
+    };
+    SHOWN.set(Some(cfg));
     let menu = NSMenu::new(mtm);
     TARGET.with(|t| {
         if let Some(target) = t.get() {
-            fill(mtm, &menu, app::menu(), target);
+            fill(mtm, &menu, items, target);
         }
     });
     ITEM.with(|i| {

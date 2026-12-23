@@ -202,15 +202,24 @@ unsafe fn build(items: Vec<Item>) -> HMENU {
 }
 
 fn menu(h: HWND) {
+    let Some((items, cfg)) = app::menu() else {
+        return;
+    };
     // SAFETY: a popup menu built, shown and destroyed on the window's own thread.
-    unsafe {
-        let m = build(app::menu());
+    let id = unsafe {
+        let m = build(items);
         let mut p = POINT { x: 0, y: 0 };
         GetCursorPos(&mut p);
         SetForegroundWindow(h);
-        TrackPopupMenu(m, TPM_RIGHTBUTTON, p.x, p.y, 0, h, null());
+        // It returns the id instead of sending it, so that it stays with the config it belongs to.
+        let flags = TPM_RIGHTBUTTON | TPM_RETURNCMD;
+        let id = TrackPopupMenu(m, flags, p.x, p.y, 0, h, null());
         PostMessageW(h, WM_NULL, 0, 0);
         DestroyMenu(m);
+        id
+    };
+    if let Some(a) = Action::from_id(id as usize) {
+        app::act(a, Some(&cfg));
     }
 }
 
@@ -218,15 +227,16 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LR
     match m {
         WM_TRAY => {
             match (lp & 0xffff) as u32 {
-                NIN_SELECT | NIN_KEYSELECT => app::act(Action::Open(0)),
+                NIN_SELECT | NIN_KEYSELECT => app::act(Action::Open(0), None),
                 WM_CONTEXTMENU => menu(h),
                 _ => {}
             }
             0
         }
+        // Only from scripts: the menu does not send its ids.
         WM_COMMAND => {
             if let Some(a) = Action::from_id(wp & 0xffff) {
-                app::act(a);
+                app::act(a, None);
             }
             0
         }

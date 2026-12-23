@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2
+
+- Start, Restart and Stop always act on the server you picked. Before, if you moved, added or removed a `[name]` section in `tray.toml` and used the menu before the next check, they could act on another one.
+- Windows: Stop and Restart wait until the server's process is really gone, not only on its way out.
+- Linux: the menu is up to date each time it opens, so a server you just started in a terminal can be stopped at once.
+
 ## 0.1.1
 
 The first full release. npm also has 0.1.0, an early build for Windows only.

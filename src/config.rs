@@ -69,6 +69,14 @@ pub struct Server {
     pub autostart: bool,
 }
 
+impl Server {
+    /// What tells it apart in its file, whatever its place there: the name of its `[section]`, or
+    /// `None` for the keys at the top.
+    pub fn key(&self) -> Option<&str> {
+        self.section.then_some(self.name.as_str())
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Config {
     pub id: String,

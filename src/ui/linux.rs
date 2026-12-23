@@ -8,8 +8,8 @@ use ksni::menu::{CheckmarkItem, StandardItem, SubMenu};
 use ksni::{Icon, MenuItem, ToolTip};
 use std::io::{self, Write};
 use std::os::fd::AsRawFd;
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::{Arc, OnceLock};
 use trayserve::config::Config;
 use trayserve::status::Dot;
 
@@ -76,12 +76,20 @@ impl ksni::Tray for Tray {
     }
 
     fn activate(&mut self, _x: i32, _y: i32) {
-        app::act(Action::Open(0));
+        app::act(Action::Open(0), None);
     }
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
-        app::menu().into_iter().map(item).collect()
+        let Some((items, cfg)) = app::menu() else {
+            return Vec::new();
+        };
+        let cfg = Arc::new(cfg);
+        items.into_iter().map(|it| item(it, &cfg)).collect()
     }
+
+    /// Being here is enough: `ksni` then builds the menu again when it opens, not only at each
+    /// check, so a server started in a terminal can be stopped at once.
+    fn menu_about_to_show(&mut self) {}
 }
 
 /// Underscores mark access keys in a menu label: a real one is written twice.
@@ -89,13 +97,14 @@ fn label(s: &str) -> String {
     s.replace('_', "__")
 }
 
-fn item(it: Item) -> MenuItem<Tray> {
+/// `cfg` is the config the menu shows.
+fn item(it: Item, cfg: &Arc<Config>) -> MenuItem<Tray> {
     let (text, action, enabled, checked) = match it {
         Item::Line => return MenuItem::Separator,
         Item::Sub { label: text, items } => {
             return SubMenu {
                 label: label(&text),
-                submenu: items.into_iter().map(item).collect(),
+                submenu: items.into_iter().map(|it| item(it, cfg)).collect(),
                 ..Default::default()
             }
             .into();
@@ -107,9 +116,10 @@ fn item(it: Item) -> MenuItem<Tray> {
             checked,
         } => (label, action, enabled, checked),
     };
+    let cfg = cfg.clone();
     let activate: Box<dyn Fn(&mut Tray) + Send> = Box::new(move |_| {
         if let Some(a) = action {
-            app::act(a);
+            app::act(a, Some(&cfg));
         }
     });
     match checked {

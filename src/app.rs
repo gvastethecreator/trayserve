@@ -13,11 +13,37 @@ use trayserve::status::{self, Dot, Phase};
 
 const START_GRACE: Duration = Duration::from_secs(60);
 
-/// What to do, to one server (its index) or to all (`None`).
+/// The servers a menu entry meant, by key: an edit of `tray.toml` may move them before the worker
+/// gets to the command, and Stop must never end another one.
+struct Who {
+    /// The entry was for all of them.
+    all: bool,
+    keys: Vec<Option<String>>,
+}
+
+impl Who {
+    /// Server `i` of `cfg`, or all of its servers.
+    fn new(cfg: &Config, i: Option<usize>) -> Who {
+        let keys = cfg.servers.iter().map(|s| s.key().map(String::from));
+        Who {
+            all: i.is_none(),
+            keys: match i {
+                Some(i) => keys.skip(i).take(1).collect(),
+                None => keys.collect(),
+            },
+        }
+    }
+
+    fn has(&self, s: &Server) -> bool {
+        self.keys.iter().any(|k| k.as_deref() == s.key())
+    }
+}
+
+/// What to do, and to which servers.
 enum Cmd {
-    Start(Option<usize>),
-    Restart(Option<usize>),
-    Stop(Option<usize>),
+    Start(Who),
+    Restart(Who),
+    Stop(Who),
 }
 
 struct Ctx {
@@ -158,11 +184,9 @@ fn controls(s: &Server, v: View, i: Option<usize>) -> Vec<Item> {
     m
 }
 
-/// The menu as it should look now.
-pub fn menu() -> Vec<Item> {
-    let Some(ctx) = CTX.get() else {
-        return Vec::new();
-    };
+/// The menu as it should look now, and the config it shows: `act` needs it.
+pub fn menu() -> Option<(Vec<Item>, Config)> {
+    let ctx = CTX.get()?;
     let cfg = ctx.cfg.lock().unwrap().clone();
     let seen = SEEN.lock().unwrap().clone();
     let views: Vec<View> = cfg
@@ -225,15 +249,18 @@ pub fn menu() -> Vec<Item> {
     });
     m.push(Item::Line);
     m.push(entry("Close trayserve", Action::Quit, true));
-    m
+    Some((m, cfg))
 }
 
-/// Does what a menu entry says. Runs on the thread of the menu.
-pub fn act(a: Action) {
+/// Does what a menu entry says. Runs on the thread of the menu. `shown` is the config that menu
+/// came with; without a menu (a click on the icon, an id sent by a script) the current one counts.
+pub fn act(a: Action, shown: Option<&Config>) {
     let Some(ctx) = CTX.get() else {
         return;
     };
-    let cfg = ctx.cfg.lock().unwrap().clone();
+    let cfg = shown
+        .cloned()
+        .unwrap_or_else(|| ctx.cfg.lock().unwrap().clone());
     let send = |c: Cmd| {
         let _ = ctx.tx.lock().unwrap().send(c);
     };
@@ -243,9 +270,9 @@ pub fn act(a: Action) {
                 ui::open_url(&s.url);
             }
         }
-        Action::Start(i) => send(Cmd::Start(i)),
-        Action::Restart(i) => send(Cmd::Restart(i)),
-        Action::Stop(i) => send(Cmd::Stop(i)),
+        Action::Start(i) => send(Cmd::Start(Who::new(&cfg, i))),
+        Action::Restart(i) => send(Cmd::Restart(Who::new(&cfg, i))),
+        Action::Stop(i) => send(Cmd::Stop(Who::new(&cfg, i))),
         Action::AtLogin => {
             let r = if proc::autostart_is_on(&ctx.path) {
                 proc::autostart_off(&ctx.path)
@@ -327,7 +354,7 @@ struct Run {
 
 impl Run {
     fn new(cfg: Server, path: &Path) -> Run {
-        let record = proc::record(path, cfg.section.then_some(cfg.name.as_str()));
+        let record = proc::record(path, cfg.key());
         Run {
             child: Child::recall(&record),
             record,
@@ -574,9 +601,7 @@ impl Worker {
                 self.stamp = stamp(&self.path, &new.icon);
                 let mut old = std::mem::take(&mut self.runs);
                 for s in &new.servers {
-                    let same = |r: &Run| {
-                        r.cfg.section == s.section && (!s.section || r.cfg.name == s.name)
-                    };
+                    let same = |r: &Run| r.cfg.key() == s.key();
                     self.runs.push(match old.iter().position(same) {
                         Some(i) => {
                             let mut r = old.swap_remove(i);
@@ -609,31 +634,20 @@ impl Worker {
         }
     }
 
-    /// The servers `i` names: one, or all.
-    fn pick(&self, i: Option<usize>) -> Vec<usize> {
-        match i {
-            Some(i) if i < self.runs.len() => vec![i],
-            Some(_) => Vec::new(),
-            None => (0..self.runs.len()).collect(),
-        }
-    }
-
-    fn start(&mut self, i: Option<usize>) {
-        for k in self.pick(i) {
-            let r = &mut self.runs[k];
+    fn start(&mut self, who: &Who) {
+        for r in self.runs.iter_mut().filter(|r| who.has(&r.cfg)) {
             // "Start all" leaves alone the servers that already run.
-            if i.is_none() && (matches!(r.phase, Phase::Up(_)) || r.ours()) {
+            if who.all && (matches!(r.phase, Phase::Up(_)) || r.ours()) {
                 continue;
             }
             r.start();
         }
     }
 
-    fn stop(&mut self, i: Option<usize>) {
-        for k in self.pick(i) {
-            let r = &mut self.runs[k];
+    fn stop(&mut self, who: &Who) {
+        for r in self.runs.iter_mut().filter(|r| who.has(&r.cfg)) {
             // "Stop all" skips, without a word, the servers that are not running.
-            if i.is_none() && !r.ours() && proc::listeners(r.port()).is_empty() {
+            if who.all && !r.ours() && proc::listeners(r.port()).is_empty() {
                 continue;
             }
             r.stop(false);
@@ -641,18 +655,14 @@ impl Worker {
     }
 
     /// Stops, then starts again, the servers that have a start command.
-    fn restart(&mut self, i: Option<usize>) {
-        let picked: Vec<usize> = self
-            .pick(i)
-            .into_iter()
-            .filter(|&k| !self.runs[k].cfg.start.is_empty())
-            .collect();
-        let stopped: Vec<usize> = picked
-            .into_iter()
-            .filter(|&k| self.runs[k].stop(true))
-            .collect();
-        for k in stopped {
-            let r = &mut self.runs[k];
+    fn restart(&mut self, who: &Who) {
+        let mut stopped = Vec::new();
+        for r in self.runs.iter_mut().filter(|r| who.has(&r.cfg)) {
+            if !r.cfg.start.is_empty() && r.stop(true) {
+                stopped.push(r);
+            }
+        }
+        for r in stopped {
             r.wait_free();
             r.restarting = true;
             r.start();
@@ -693,12 +703,42 @@ fn worker(cfg: Config, path: PathBuf, rx: Receiver<Cmd>) {
         let event = rx.recv_timeout(wait);
         w.reload();
         match event {
-            Ok(Cmd::Start(i)) => w.start(i),
-            Ok(Cmd::Stop(i)) => w.stop(i),
-            Ok(Cmd::Restart(i)) => w.restart(i),
+            Ok(Cmd::Start(who)) => w.start(&who),
+            Ok(Cmd::Stop(who)) => w.stop(&who),
+            Ok(Cmd::Restart(who)) => w.restart(&who),
             Err(RecvTimeoutError::Timeout) => w.poll(),
             Err(RecvTimeoutError::Disconnected) => return,
         }
         w.draw();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_command_keeps_its_server_when_the_file_changes() {
+        let load = |sections: &[(&str, u16)]| {
+            let mut t = "url = 'http://localhost:1/'\nicon = 'a.ico'\n".to_string();
+            for (name, port) in sections {
+                t += &format!("[{name}]\nurl = 'http://localhost:{port}/'\n");
+            }
+            config::parse(&t, Path::new("proj")).unwrap()
+        };
+        let shown = load(&[("web", 2), ("api", 3)]);
+        // The same servers in another order, and a new one in the middle.
+        let now = load(&[("api", 3), ("jobs", 4), ("web", 2)]);
+        let ports = |i| {
+            let who = Who::new(&shown, i);
+            let hit = now.servers.iter().filter(|s| who.has(s));
+            hit.map(|s| s.health.port).collect::<Vec<_>>()
+        };
+        assert_eq!(ports(Some(0)), [1]);
+        assert_eq!(ports(Some(1)), [2]);
+        assert_eq!(ports(Some(2)), [3]);
+        assert!(ports(Some(3)).is_empty());
+        // All that the menu showed: not the server it did not have.
+        assert_eq!(ports(None), [1, 3, 2]);
     }
 }

@@ -41,7 +41,8 @@ $fails = 0
 function Check($ok, $what) { if ($ok) { "ok   $what" } else { "FAIL $what"; $script:fails++ } }
 function Until($sb, $sec = 15) { $end = (Get-Date).AddSeconds($sec); while ((Get-Date) -lt $end) { if (& $sb) { return $true }; Start-Sleep -Milliseconds 150 }; $false }
 function Win($id) { [W]::FindWindow('trayserve', $id) }
-function Listening($p) { [bool](Get-NetTCPConnection -State Listen -LocalPort $p -ErrorAction SilentlyContinue) }
+# Not Get-NetTCPConnection: on a busy machine one call can take longer than a whole step may.
+function Listening($p) { [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port -contains $p }
 function Cfg($name, $text) { $f = Join-Path $tray $name; $text | Set-Content $f; $f }
 $exe = "$tray\.bin\trayserve.exe"
 

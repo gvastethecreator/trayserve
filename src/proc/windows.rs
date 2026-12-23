@@ -4,7 +4,7 @@ use super::Entry;
 use std::path::{Path, PathBuf};
 use windows_sys::Win32::Foundation::{
     CloseHandle, ERROR_FILE_NOT_FOUND, ERROR_INSUFFICIENT_BUFFER, ERROR_MORE_DATA, FILETIME,
-    HANDLE, INVALID_HANDLE_VALUE,
+    HANDLE, INVALID_HANDLE_VALUE, WAIT_OBJECT_0,
 };
 use windows_sys::Win32::NetworkManagement::IpHelper::{
     GetExtendedTcpTable, TCP_TABLE_OWNER_PID_LISTENER,
@@ -21,8 +21,8 @@ use windows_sys::Win32::System::Registry::{
 use windows_sys::Win32::System::Threading::{
     CREATE_NO_WINDOW, CreateMutexW, CreateProcessW, GetExitCodeProcess, GetProcessTimes,
     OpenMutexW, OpenProcess, PROCESS_INFORMATION, PROCESS_NAME_WIN32,
-    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, QueryFullProcessImageNameW, STARTUPINFOW,
-    TerminateProcess,
+    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
+    QueryFullProcessImageNameW, STARTUPINFOW, TerminateProcess, WaitForSingleObject,
 };
 
 pub fn wide(s: &str) -> Vec<u16> {
@@ -144,7 +144,7 @@ impl Drop for Proc {
     }
 }
 
-const ACCESS: u32 = PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE;
+const ACCESS: u32 = PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE | PROCESS_SYNCHRONIZE;
 
 impl Proc {
     pub fn open(pid: u32) -> Option<Proc> {
@@ -163,11 +163,17 @@ impl Proc {
         (ok != 0).then(|| (u64::from(c.dwHighDateTime) << 32) | u64::from(c.dwLowDateTime))
     }
 
+    /// The exit code once the process is really gone. While it is still ending, Windows already
+    /// gives a code, but its files and its port may not be free yet.
     pub fn exited(&self) -> Option<u32> {
+        // SAFETY: `self.0` is a valid handle with PROCESS_SYNCHRONIZE; 0 ms: it does not wait.
+        if unsafe { WaitForSingleObject(self.0, 0) } != WAIT_OBJECT_0 {
+            return None;
+        }
         let mut code = 0u32;
         // SAFETY: `self.0` is a valid handle.
         let ok = unsafe { GetExitCodeProcess(self.0, &mut code) };
-        (ok != 0 && code != 259).then_some(code)
+        (ok != 0).then_some(code)
     }
 
     /// Ends the process at once. `force` changes nothing: Windows has no polite request.
