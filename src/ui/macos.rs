@@ -52,7 +52,7 @@ define_class!(
             if menu {
                 popup(mtm);
             } else {
-                app::act(Action::Open(0), None);
+                app::act(Action::Open(0), None, "click on the icon");
             }
         }
 
@@ -61,7 +61,7 @@ define_class!(
         fn chose(&self, sender: &NSMenuItem) {
             if let Some(a) = Action::from_id(sender.tag() as usize) {
                 let cfg = SHOWN.with_borrow(|c| c.clone());
-                app::act(a, cfg.as_ref());
+                app::act(a, cfg.as_ref(), "from the menu");
             }
         }
     }

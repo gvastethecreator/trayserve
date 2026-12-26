@@ -76,7 +76,7 @@ impl ksni::Tray for Tray {
     }
 
     fn activate(&mut self, _x: i32, _y: i32) {
-        app::act(Action::Open(0), None);
+        app::act(Action::Open(0), None, "click on the icon");
     }
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
@@ -119,7 +119,7 @@ fn item(it: Item, cfg: &Arc<Config>) -> MenuItem<Tray> {
     let cfg = cfg.clone();
     let activate: Box<dyn Fn(&mut Tray) + Send> = Box::new(move |_| {
         if let Some(a) = action {
-            app::act(a, Some(&cfg));
+            app::act(a, Some(&cfg), "from the menu");
         }
     });
     match checked {

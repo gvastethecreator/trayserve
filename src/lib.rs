@@ -2,6 +2,7 @@
 pub mod config;
 pub mod icon;
 pub mod image;
+pub mod journal;
 pub mod proc;
 #[cfg(windows)]
 pub mod shell;

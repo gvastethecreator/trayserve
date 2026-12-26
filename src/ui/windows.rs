@@ -5,6 +5,7 @@ use std::ptr::{null, null_mut};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering::Relaxed};
 use trayserve::config::Config;
+use trayserve::journal;
 use trayserve::proc::wide;
 use trayserve::shell;
 use trayserve::status;
@@ -219,7 +220,7 @@ fn menu(h: HWND) {
         id
     };
     if let Some(a) = Action::from_id(id as usize) {
-        app::act(a, Some(&cfg));
+        app::act(a, Some(&cfg), "from the menu");
     }
 }
 
@@ -227,7 +228,8 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LR
     match m {
         WM_TRAY => {
             match (lp & 0xffff) as u32 {
-                NIN_SELECT | NIN_KEYSELECT => app::act(Action::Open(0), None),
+                NIN_SELECT => app::act(Action::Open(0), None, "click on the icon"),
+                NIN_KEYSELECT => app::act(Action::Open(0), None, "keyboard on the icon"),
                 WM_CONTEXTMENU => menu(h),
                 _ => {}
             }
@@ -236,11 +238,35 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LR
         // Only from scripts: the menu does not send its ids.
         WM_COMMAND => {
             if let Some(a) = Action::from_id(wp & 0xffff) {
-                app::act(a, None);
+                app::act(
+                    a,
+                    None,
+                    "message from another program (WM_COMMAND), which one is unknown",
+                );
+            }
+            0
+        }
+        // `taskkill` without `/F` and Task Manager ask this way; the default then closes.
+        WM_CLOSE => {
+            journal::closing("close request (WM_CLOSE) from another program, which one is unknown");
+            unsafe { DefWindowProcW(h, m, wp, lp) }
+        }
+        // Windows may end the process as soon as this returns: written now.
+        WM_ENDSESSION => {
+            if wp != 0 {
+                journal::closing(if lp as u32 & ENDSESSION_LOGOFF != 0 {
+                    "Windows is signing out"
+                } else if lp as u32 & ENDSESSION_CLOSEAPP != 0 {
+                    "Windows asked it to close, as installers and updates do"
+                } else {
+                    "Windows is shutting down or restarting"
+                });
+                journal::closed();
             }
             0
         }
         WM_DESTROY => {
+            journal::closed();
             unsafe {
                 Shell_NotifyIconW(NIM_DELETE, &nid(h));
                 PostQuitMessage(0);
@@ -249,6 +275,7 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LR
         }
         _ if m != 0 && m == TASKBAR.load(Relaxed) => {
             // Explorer restarted: its icons are gone, put ours back.
+            journal::log("Explorer restarted, the icon was put back: Windows message");
             add(h);
             0
         }
@@ -295,5 +322,7 @@ pub fn run(cfg: &Config, started: impl FnOnce()) {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
+        // Already said, unless the loop was ended without closing the window.
+        journal::closed();
     }
 }

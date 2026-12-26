@@ -11,6 +11,7 @@ mod ui;
 
 use std::path::{Path, PathBuf};
 use trayserve::config;
+use trayserve::journal;
 use trayserve::proc;
 use ui::fail;
 
@@ -95,6 +96,23 @@ fn check(path: &Path) -> i32 {
     0
 }
 
+/// The program that opened this one, by name only: its arguments may carry keys.
+fn parent() -> String {
+    let all = proc::snapshot();
+    let me = all.iter().find(|e| e.pid == std::process::id());
+    let Some(me) = me else {
+        return "parent unknown".into();
+    };
+    let older = |e: &&proc::Entry| !matches!((e.created, me.created), (Some(p), Some(c)) if p > c);
+    match all.iter().find(|e| e.pid == me.parent).filter(older) {
+        Some(p) => {
+            let name = proc::image_name(p.pid).unwrap_or_else(|| "name unknown".into());
+            format!("parent {name}, pid {}", p.pid)
+        }
+        None => format!("parent pid {} already gone", me.parent),
+    }
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let first = args.next();
@@ -131,13 +149,35 @@ fn main() {
     if !cfg.icon.is_file() {
         fail(&format!("Icon not found: {}", cfg.icon.display()));
     }
+    let how = if startup {
+        "with --startup, as the sign-in entry does"
+    } else {
+        "from the command line or another program"
+    };
     // One copy per server id.
     if !proc::claim(&cfg.id).unwrap_or_else(|e| fail(&e)) {
         #[cfg(target_os = "linux")]
         ui::report_startup("already running");
+        journal::note(
+            &cfg.id,
+            &format!(
+                "another copy was opened {how} ({}) and left: this icon already runs",
+                parent()
+            ),
+        );
         return;
     }
     // After an update the start-at-login entry still names the old version.
     let _ = proc::autostart_refresh(&cfg.id, &exe, &path);
+    journal::open(
+        &path,
+        &cfg.id,
+        &format!(
+            "icon opened for {}, trayserve {}: {how} ({})",
+            cfg.name,
+            env!("CARGO_PKG_VERSION"),
+            parent()
+        ),
+    );
     app::run(cfg, path);
 }

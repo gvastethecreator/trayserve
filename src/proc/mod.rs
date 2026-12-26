@@ -5,7 +5,7 @@
 //! listens on the server's port, such as a server started in a terminal.
 //!
 //! Each system gives the same functions: `Proc`, `spawn`, `snapshot`, `listeners`, `image_name`,
-//! `resolve_exe`, `data_dir`, `claim`, `running` and the `autostart_*` entry.
+//! `resolve_exe`, `data_dir`, `now`, `claim`, `running` and the `autostart_*` entry.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -19,7 +19,7 @@ mod windows;
 #[cfg(windows)]
 pub use windows::*;
 
-fn make_dir(dir: &Path) {
+pub(crate) fn make_dir(dir: &Path) {
     // `create_dir` is smaller in the Windows exe, and its folder always exists there.
     let _ = if cfg!(windows) {
         std::fs::create_dir(dir)

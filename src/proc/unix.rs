@@ -283,6 +283,26 @@ fn xdg(name: &str, fallback: &str) -> PathBuf {
         .unwrap_or_else(|| home().join(fallback))
 }
 
+/// The local date and time, to the second.
+pub fn now() -> String {
+    // SAFETY: `localtime_r` fills the struct it is given.
+    let t = unsafe {
+        let secs = libc::time(std::ptr::null_mut());
+        let mut t: libc::tm = std::mem::zeroed();
+        libc::localtime_r(&secs, &mut t);
+        t
+    };
+    format!(
+        "{}-{:02}-{:02} {:02}:{:02}:{:02}",
+        t.tm_year + 1900,
+        t.tm_mon + 1,
+        t.tm_mday,
+        t.tm_hour,
+        t.tm_min,
+        t.tm_sec
+    )
+}
+
 /// Where trayserve keeps its records and the shared copy of the program.
 #[cfg(target_os = "linux")]
 pub fn data_dir() -> PathBuf {

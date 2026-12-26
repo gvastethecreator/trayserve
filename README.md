@@ -4,7 +4,7 @@ A tray icon for your project's local server. Its color shows how the server is d
 
 ![The tray icon in its four states, responding, warning, failing and stopped, on a dark and a light taskbar](https://raw.githubusercontent.com/gvastethecreator/trayserve/main/docs/states.svg)
 
-trayserve is one small program (about 380 KB on Windows) with no runtime and no background service. Each project you add it to gets its own icon, and one icon can watch several servers, such as a front end and an API.
+trayserve is one small program (about 390 KB on Windows) with no runtime and no background service. Each project you add it to gets its own icon, and one icon can watch several servers, such as a front end and an API.
 
 ## Add it to a project
 
@@ -104,6 +104,25 @@ The dot is red when a server stops answering. It is gray when the server has nev
 - **Start never opens a second copy.** If something already uses the port, Start says which program, and Stop or Restart closes it.
 - **Restart** is Stop, then Start.
 - **Close trayserve** closes the icon and leaves the servers running.
+
+## Why did it close?
+
+Each icon writes one line for what happens to it in `trayserve.log`, in the shared folder: `%LOCALAPPDATA%\trayserve` on Windows, `~/Library/Application Support/trayserve` on macOS, `~/.local/share/trayserve` on Linux. All icons share the file, and each line has the date and time, the icon's process id and its `id`:
+
+```text
+2026-12-26 10:14:02 pid 5120 [127.0.0.1-3000] icon opened for shop, trayserve 0.1.3: from the command line or another program (parent node.exe, pid 884)
+2026-12-26 10:14:09 pid 5120 [127.0.0.1-3000] Stop: ended the server this icon started (pid 9012): from the menu
+```
+
+It records: the icon opening (and the program that opened it), a second copy that left, a click that opens the server, Start, Stop and Restart with who asked (the menu, `autostart`, or a message from another program), a server that ended without this icon stopping it (with its exit code), the icon closing, Windows signing out or shutting down, and Explorer restarting.
+
+What it cannot tell:
+
+- **Which program** sent a message or ended a process: Windows does not say. Another program can also send the same messages as your click or your menu choice.
+- **Who ended a server** that the icon did not stop: it may have ended by itself. The exit code is a hint.
+- **Why an icon was killed.** It cannot write then, so the next opening says it ended without notice, with its last sign of life. The icon marks that every 5 minutes. A crash also leaves a `crashed at` line. On macOS and Linux, signing out looks like this too.
+
+The file never holds commands, arguments or addresses. Past 64 KB it becomes `trayserve.old.log`, which replaces the one before.
 
 ## Good to know
 

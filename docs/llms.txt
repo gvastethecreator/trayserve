@@ -36,6 +36,10 @@ Docs for people: https://github.com/gvastethecreator/trayserve#readme
    - macOS: in the menu bar. On a Mac with a notch, icons that do not fit are hidden.
    - Linux: in the system tray. GNOME needs the AppIndicator extension: https://extensions.gnome.org/extension/615/appindicator-support/
 
+## If an icon or its server closed
+
+Read `trayserve.log` (and `trayserve.old.log`) in the shared folder, on Windows `%LOCALAPPDATA%\trayserve` (trayserve 0.1.3 or later). Each line has the time, the icon's process id and `id`, what happened and who asked, as far as it can be known.
+
 ## Ask the user first
 
 - **Showing it with every `dev`:** `"dev": "trayserve && vite"`. If the project also runs where there is no desktop (containers, CI, SSH), `trayserve` fails there and stops the `&&` chain.

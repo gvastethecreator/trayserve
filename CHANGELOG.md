@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- New: `trayserve.log` writes down when each icon opens and closes, every Start, Stop and Restart and who asked for it, and a server that ends without the icon stopping it, with its exit code. An icon that was killed says so the next time it opens. See "Why did it close?" in the README.
+
 ## 0.1.2
 
 - Start, Restart and Stop always act on the server you picked. Before, if you moved, added or removed a `[name]` section in `tray.toml` and used the menu before the next check, they could act on another one.

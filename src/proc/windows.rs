@@ -18,6 +18,7 @@ use windows_sys::Win32::System::Registry::{
     HKEY_CURRENT_USER, KEY_READ, REG_SZ, RegCloseKey, RegDeleteKeyValueW, RegEnumValueW,
     RegOpenKeyExW, RegSetKeyValueW,
 };
+use windows_sys::Win32::System::SystemInformation::GetLocalTime;
 use windows_sys::Win32::System::Threading::{
     CREATE_NO_WINDOW, CreateMutexW, CreateProcessW, GetExitCodeProcess, GetProcessTimes,
     OpenMutexW, OpenProcess, PROCESS_INFORMATION, PROCESS_NAME_WIN32,
@@ -235,6 +236,20 @@ pub fn spawn(start: &[String], cwd: &Path) -> Result<(u32, Proc), String> {
     // SAFETY: `pi` holds the handles CreateProcessW just returned. CREATE_PROCESS gave full access.
     unsafe { CloseHandle(pi.hThread) };
     Ok((pi.dwProcessId, Proc(pi.hProcess)))
+}
+
+/// The local date and time, to the second.
+pub fn now() -> String {
+    // SAFETY: fills the struct it is given.
+    let t = unsafe {
+        let mut t = std::mem::zeroed();
+        GetLocalTime(&mut t);
+        t
+    };
+    format!(
+        "{}-{:02}-{:02} {:02}:{:02}:{:02}",
+        t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond
+    )
 }
 
 /// Where trayserve keeps its records: `%LOCALAPPDATA%\trayserve`.

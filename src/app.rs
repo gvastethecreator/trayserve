@@ -8,6 +8,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
 use trayserve::config::{self, Config, Server};
 use trayserve::icon;
+use trayserve::journal;
 use trayserve::proc::{self, Child, Stop};
 use trayserve::status::{self, Dot, Phase};
 
@@ -39,11 +40,11 @@ impl Who {
     }
 }
 
-/// What to do, and to which servers.
+/// What to do, to which servers, and who asked, for the log.
 enum Cmd {
-    Start(Who),
-    Restart(Who),
-    Stop(Who),
+    Start(Who, &'static str),
+    Restart(Who, &'static str),
+    Stop(Who, &'static str),
 }
 
 struct Ctx {
@@ -254,7 +255,8 @@ pub fn menu() -> Option<(Vec<Item>, Config)> {
 
 /// Does what a menu entry says. Runs on the thread of the menu. `shown` is the config that menu
 /// came with; without a menu (a click on the icon, an id sent by a script) the current one counts.
-pub fn act(a: Action, shown: Option<&Config>) {
+/// `by` is who asked, as the log says it.
+pub fn act(a: Action, shown: Option<&Config>, by: &'static str) {
     let Some(ctx) = CTX.get() else {
         return;
     };
@@ -267,12 +269,13 @@ pub fn act(a: Action, shown: Option<&Config>) {
     match a {
         Action::Open(i) => {
             if let Some(s) = cfg.servers.get(i) {
+                journal::log(&format!("open [{}] in the browser: {by}", s.name));
                 ui::open_url(&s.url);
             }
         }
-        Action::Start(i) => send(Cmd::Start(Who::new(&cfg, i))),
-        Action::Restart(i) => send(Cmd::Restart(Who::new(&cfg, i))),
-        Action::Stop(i) => send(Cmd::Stop(Who::new(&cfg, i))),
+        Action::Start(i) => send(Cmd::Start(Who::new(&cfg, i), by)),
+        Action::Restart(i) => send(Cmd::Restart(Who::new(&cfg, i), by)),
+        Action::Stop(i) => send(Cmd::Stop(Who::new(&cfg, i), by)),
         Action::AtLogin => {
             let r = if proc::autostart_is_on(&ctx.path) {
                 proc::autostart_off(&ctx.path)
@@ -284,7 +287,14 @@ pub fn act(a: Action, shown: Option<&Config>) {
                 ui::say(&cfg.name, &e);
             }
         }
-        Action::Quit => ui::quit(),
+        Action::Quit => {
+            journal::closing(by);
+            // Windows writes it when the window goes; elsewhere the program may end inside `quit`.
+            if cfg!(unix) {
+                journal::closed();
+            }
+            ui::quit();
+        }
     }
 }
 
@@ -343,6 +353,8 @@ struct Run {
     notify: bool,
     record: PathBuf,
     child: Option<Child>,
+    /// The server of `child` that the log already says has ended.
+    gone: Option<u32>,
     stopped: bool,
     seen_up: bool,
     starting_until: Option<Instant>,
@@ -359,6 +371,7 @@ impl Run {
             child: Child::recall(&record),
             record,
             cfg,
+            gone: None,
             title: String::new(),
             notify: true,
             stopped: false,
@@ -380,6 +393,28 @@ impl Run {
 
     fn say(&self, text: &str) {
         ui::say(&self.title, text);
+    }
+
+    /// A line about this server, named when it has a section: else the `id` of the line says it.
+    fn log(&self, text: &str) {
+        match self.cfg.key() {
+            Some(name) => journal::log(&format!("[{name}] {text}")),
+            None => journal::log(text),
+        }
+    }
+
+    /// Writes down, once, that the server this icon started has ended and this icon did not stop it.
+    fn notice_exit(&mut self) {
+        if let Some(c) = &self.child
+            && self.gone != Some(c.pid)
+            && let Some(code) = c.exited()
+        {
+            self.gone = Some(c.pid);
+            self.log(&format!(
+                "server (pid {}) ended without this icon stopping it, exit code {code}: by itself or ended by another program, unknown which",
+                c.pid
+            ));
+        }
     }
 
     /// A notification about a change, unless `notify = false`.
@@ -470,13 +505,15 @@ impl Run {
         self.set(p);
     }
 
-    fn start(&mut self) {
+    fn start(&mut self, by: &str) {
         if self.cfg.start.is_empty() {
             return;
         }
+        self.notice_exit();
         // One request serves both: the check here and the state shown after it.
         let probe = status::probe(&self.cfg.health);
         if probe.as_ref().is_some_and(|p| (200..300).contains(&p.code)) {
+            self.log(&format!("Start: not needed, it already responds: {by}"));
             self.say("It is already responding.");
             return self.show(probe);
         }
@@ -489,12 +526,15 @@ impl Run {
             None => proc::taken(self.port()),
         };
         if let Some(why) = why {
+            self.log(&format!("Start: not started. {why}: {by}"));
             self.say(&why);
             return self.show(probe);
         }
         match Child::spawn(&self.cfg.start, &self.cfg.cwd) {
             Ok(c) => {
                 c.save(&self.record);
+                self.log(&format!("Start: server started (pid {}): {by}", c.pid));
+                self.gone = None;
                 self.child = Some(c);
                 self.stopped = false;
                 self.failed = None;
@@ -502,6 +542,8 @@ impl Run {
                 self.set(Phase::Starting);
             }
             Err(e) => {
+                // Not the message: it can quote an argument of `start`.
+                self.log(&format!("Start: the program could not be run: {by}"));
                 self.failed = Some(e.clone());
                 self.say(&e);
                 self.show(probe);
@@ -510,10 +552,19 @@ impl Run {
     }
 
     /// Ends the server, whoever started it. False when it would not end.
-    fn stop(&mut self, quiet: bool) -> bool {
+    fn stop(&mut self, quiet: bool, by: &str) -> bool {
         let port = self.port();
+        self.notice_exit();
+        let own = self.child.as_ref().filter(|c| c.exited().is_none());
+        let own = own.map(|c| c.pid);
         match proc::stop(&mut self.child, &self.record, port) {
             Stop::Killed => {
+                self.log(&match own {
+                    Some(pid) => {
+                        format!("Stop: ended the server this icon started (pid {pid}): {by}")
+                    }
+                    None => format!("Stop: ended a server this icon did not start: {by}"),
+                });
                 // On purpose, so gray, not red.
                 self.stopped = true;
                 self.starting_until = None;
@@ -525,6 +576,7 @@ impl Run {
                 true
             }
             Stop::Nothing => {
+                self.log(&format!("Stop: nothing to stop: {by}"));
                 if !quiet {
                     self.say(&format!("Nothing is listening on port {port}."));
                 }
@@ -532,6 +584,7 @@ impl Run {
                 true
             }
             Stop::Refused(why) => {
+                self.log(&format!("Stop: failed. {why}: {by}"));
                 self.say(&why);
                 false
             }
@@ -634,38 +687,42 @@ impl Worker {
         }
     }
 
-    fn start(&mut self, who: &Who) {
+    fn start(&mut self, who: &Who, by: &str) {
         for r in self.runs.iter_mut().filter(|r| who.has(&r.cfg)) {
             // "Start all" leaves alone the servers that already run.
             if who.all && (matches!(r.phase, Phase::Up(_)) || r.ours()) {
                 continue;
             }
-            r.start();
+            r.start(by);
         }
     }
 
-    fn stop(&mut self, who: &Who) {
+    fn stop(&mut self, who: &Who, by: &str) {
         for r in self.runs.iter_mut().filter(|r| who.has(&r.cfg)) {
             // "Stop all" skips, without a word, the servers that are not running.
             if who.all && !r.ours() && proc::listeners(r.port()).is_empty() {
                 continue;
             }
-            r.stop(false);
+            r.stop(false, by);
         }
     }
 
     /// Stops, then starts again, the servers that have a start command.
-    fn restart(&mut self, who: &Who) {
+    fn restart(&mut self, who: &Who, by: &str) {
         let mut stopped = Vec::new();
         for r in self.runs.iter_mut().filter(|r| who.has(&r.cfg)) {
-            if !r.cfg.start.is_empty() && r.stop(true) {
+            if r.cfg.start.is_empty() {
+                continue;
+            }
+            r.log(&format!("Restart: {by}"));
+            if r.stop(true, by) {
                 stopped.push(r);
             }
         }
         for r in stopped {
             r.wait_free();
             r.restarting = true;
-            r.start();
+            r.start(by);
         }
     }
 }
@@ -685,7 +742,7 @@ fn worker(cfg: Config, path: PathBuf, rx: Receiver<Cmd>) {
     w.poll();
     for r in &mut w.runs {
         if r.cfg.autostart && r.child.is_none() && !matches!(r.phase, Phase::Up(_)) {
-            r.start();
+            r.start("autostart in tray.toml");
         }
     }
     w.draw();
@@ -700,12 +757,22 @@ fn worker(cfg: Config, path: PathBuf, rx: Receiver<Cmd>) {
         } else {
             Duration::from_secs(w.cfg.interval)
         };
-        let event = rx.recv_timeout(wait);
+        // In short steps, to write down soon that a server ended, without checking more often.
+        let due = Instant::now() + wait;
+        let event = loop {
+            let left = due.saturating_duration_since(Instant::now());
+            let event = rx.recv_timeout(left.min(Duration::from_secs(2)));
+            w.runs.iter_mut().for_each(Run::notice_exit);
+            journal::beat();
+            if !matches!(event, Err(RecvTimeoutError::Timeout)) || Instant::now() >= due {
+                break event;
+            }
+        };
         w.reload();
         match event {
-            Ok(Cmd::Start(who)) => w.start(&who),
-            Ok(Cmd::Stop(who)) => w.stop(&who),
-            Ok(Cmd::Restart(who)) => w.restart(&who),
+            Ok(Cmd::Start(who, by)) => w.start(&who, by),
+            Ok(Cmd::Stop(who, by)) => w.stop(&who, by),
+            Ok(Cmd::Restart(who, by)) => w.restart(&who, by),
             Err(RecvTimeoutError::Timeout) => w.poll(),
             Err(RecvTimeoutError::Disconnected) => return,
         }
