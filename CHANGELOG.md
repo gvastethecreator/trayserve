@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4
+
+- The same program as 0.1.3, published again. Nothing changes in how it works.
+
 ## 0.1.3
 
 - New: `trayserve.log` writes down when each icon opens and closes, every Start, Stop and Restart and who asked for it, and a server that ends without the icon stopping it, with its exit code. An icon that was killed says so the next time it opens. See "Why did it close?" in the README.
