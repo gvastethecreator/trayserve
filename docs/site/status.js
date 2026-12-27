@@ -1,5 +1,6 @@
 // How an answer becomes a dot and a tooltip: a port of src/status.rs, English texts included.
 (() => {
+  const tr = (en, es) => globalThis.document?.documentElement.lang === "es" ? es : en;
   const BODY_MAX = 4096;
   const LINE_MAX = 60;
   const TIP_MAX = 127;
@@ -120,7 +121,7 @@
     for (const [k, f] of v.fields) {
       if (k === "status") {
         out.level = ["ok", "warn", "fail"].includes(f) ? f : "unknown";
-        out.raw = typeof f === "string" ? f : "a non-text value";
+        out.raw = typeof f === "string" ? f : tr("a non-text value", "un valor que no es texto");
       } else if (k === "text" && typeof f === "string") out.text = line(f);
       else if (k === "lines" && Array.isArray(f)) out.lines = f.filter((x) => typeof x === "string").map(line).slice(0, 2);
     }
@@ -134,8 +135,8 @@
   }
 
   function word(p) {
-    if (p.is === "up") return { ok: "ok", warn: "warning", fail: "failing", unknown: "no data" }[p.report.level] ?? "responding";
-    return { unknown: "no data", starting: "starting…", stopped: "stopped", down: "not responding" }[p.is];
+    if (p.is === "up") return { ok: "ok", warn: tr("warning", "alerta"), fail: tr("failing", "con error"), unknown: tr("no data", "sin datos") }[p.report.level] ?? tr("responding", "activo");
+    return { unknown: tr("no data", "sin datos"), starting: tr("starting…", "iniciando…"), stopped: tr("stopped", "detenido"), down: tr("not responding", "sin respuesta") }[p.is];
   }
 
   function tooltip(name, p) {

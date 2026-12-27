@@ -45,6 +45,8 @@
 
     function layout() {
       const { width, height, cell, center, quiet, big = [] } = place();
+      // A resize callback can run during navigation, after the desktop loses its box.
+      if (!width || !height) return;
       size = cell;
       w = canvas.width = Math.ceil(width / cell);
       h = canvas.height = Math.ceil(height / cell);
@@ -88,6 +90,7 @@
      * of the wave, seconds since it left and from where, in CSS px. Without `age` there is no wave.
      */
     function draw(servers) {
+      if (!image) return;
       const list = servers.map(({ before, after, tint, age = WAVE, at = [0, 0] }) => {
         const p = Math.min(age / WAVE, 1);
         return {

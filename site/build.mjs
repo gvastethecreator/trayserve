@@ -27,3 +27,5 @@ await build({
   },
   logLevel: "info",
 });
+
+await import("./pages.mjs");

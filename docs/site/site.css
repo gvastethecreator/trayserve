@@ -599,3 +599,9 @@ output { font: 13px var(--mono); font-variant-numeric: tabular-nums; white-space
   html { scroll-behavior: auto; }
   *, ::before, ::after { animation: none !important; transition: none !important; }
 }
+
+.top .site-language { width: 88px; margin-inline: 12px auto; gap: 0; }
+.top .site-language a { font: inherit; }
+@media (max-width: 700px) {
+  .top .site-language { margin: 0 0 0 auto; }
+}

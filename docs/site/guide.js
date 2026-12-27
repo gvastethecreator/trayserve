@@ -1,5 +1,6 @@
 // Show one pass through the projects. Once someone takes over, only Play starts another pass.
 (() => {
+  const tr = (en, es) => globalThis.document?.documentElement.lang === "es" ? es : en;
   const demo = globalThis.trayDemo;
   const screen = document.querySelector(".screen");
   if (!demo?.servers || !screen) return;
@@ -16,7 +17,7 @@
 
   function update() {
     toggle.hidden = still.matches;
-    toggle.querySelector("span").textContent = enabled ? "Pause demo" : "Play demo";
+    toggle.querySelector("span").textContent = enabled ? tr("Pause demo", "Pausar demo") : tr("Play demo", "Reproducir demo");
     toggle.querySelector("use").setAttribute("href", enabled ? "#pause-icon" : "#play-icon");
   }
 
@@ -76,7 +77,7 @@
       if (app.stopped) {
         await press();
         demo.showMenu(app, true);
-        const start = [...demo.menu.querySelectorAll("button")].find((b) => b.textContent === "Start");
+        const start = [...demo.menu.querySelectorAll("button")].find((b) => b.textContent === tr("Start", "Iniciar"));
         await move(start, 540);
         start.classList.add("aim");
         await wait(380);

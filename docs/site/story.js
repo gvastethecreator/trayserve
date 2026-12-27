@@ -2,6 +2,7 @@
 // second after the taskbar comes into view and stops while it is out of view.
 // Every frame is computed from the time alone, so pausing, looping and the still version are exact.
 (() => {
+  const tr = (en, es) => globalThis.document?.documentElement.lang === "es" ? es : en;
   const { report, dot, tooltip } = trayStatus;
   const { json, PAGES, menuTexts, projectIcon } = trayDemo;
 
@@ -15,14 +16,14 @@
   const CLOSE = 14.2;
 
   const SAY = [
-    [0, "Four servers, all fine."],
-    [FAILS, "One stops answering."],
-    [3.4, "Hover to see which."],
-    [MENU - 0.1, "Right-click to start it again."],
-    [AGAIN, "It’s starting…"],
-    [BACK, "And it’s back."],
-    [OPEN - 0.1, "Click to open it."],
-    [CLOSE, "Four servers, all fine."],
+    [0, tr("Four servers, all fine.", "Cuatro servidores. Todo en orden.")],
+    [FAILS, tr("One stops answering.", "Uno deja de responder.")],
+    [3.4, tr("Hover to see which.", "Pasá el mouse para ver cuál.")],
+    [MENU - 0.1, tr("Right-click to start it again.", "Clic derecho para volver a iniciarlo.")],
+    [AGAIN, tr("It’s starting…", "Está arrancando…")],
+    [BACK, tr("And it’s back.", "Ya volvió.")],
+    [OPEN - 0.1, tr("Click to open it.", "Hacé clic para abrirlo.")],
+    [CLOSE, tr("Four servers, all fine.", "Cuatro servidores. Todo en orden.")],
   ];
   // [from, to, place]: the cursor rests between two moves. It ends where it began.
   const MOVES = [
@@ -36,13 +37,13 @@
   const PRESSES = [MENU - 0.12, AGAIN - 0.12, OPEN - 0.12, CLOSE - 0.12];
   const TIPS = [[3.65, MENU - 0.1], [7.95, OPEN - 0.1]];
   const RINGS = [FAILS, AGAIN, BACK];
-  const STILLS = [[4.6, "One stopped answering."], [6.6], [8.6], [12.8]];
+  const STILLS = [[4.6, tr("One stopped answering.", "Uno dejó de responder.")], [6.6], [8.6], [12.8]];
 
   const PROJECTS = [
-    ["notes", "notes", { status: "ok", text: "Synced 2 min ago" }],
-    ["shop", "shop", { status: "ok", text: "3 orders today" }],
-    ["docs", "neutral", { status: "ok", text: "Up to date" }],
-    ["photos", "photos", { status: "ok", text: "Up to date" }],
+    ["notes", "notes", { status: "ok", text: tr("Synced 2 min ago", "Sincronizado hace 2 min") }],
+    ["shop", "shop", { status: "ok", text: tr("3 orders today", "3 pedidos hoy") }],
+    ["docs", "neutral", { status: "ok", text: tr("Up to date", "Al día") }],
+    ["photos", "photos", { status: "ok", text: tr("Up to date", "Al día") }],
   ].map(([name, shape, body]) => ({ name, shape, up: { is: "up", report: report(json(body)) } }));
   const STAR = 1;
 
@@ -89,11 +90,11 @@
       const row = document.createElement(line ? "p" : "hr");
       if (line) row.textContent = line;
       // It stopped on its own, so as in the real menu only Start can be used.
-      if (line?.startsWith("Runs:") || line === "Restart" || line === "Stop") row.className = "off";
+      if (line?.startsWith(tr("Runs:", "Ejecuta:")) || line === tr("Restart", "Reiniciar") || line === tr("Stop", "Detener")) row.className = "off";
       menu.append(row);
     }
     const rows = [...menu.querySelectorAll("p")];
-    const startRow = rows.find((r) => r.textContent === "Start");
+    const startRow = rows.find((r) => r.textContent === tr("Start", "Iniciar"));
     const wall = trayWallpaper(desk.querySelector(".wall"), () => {
       const [b, d, i] = [bar.parentElement, desk, tray].map((n) => n.getBoundingClientRect());
       return {
@@ -278,7 +279,7 @@
 
   button.onclick = () => {
     paused = !paused;
-    button.querySelector("span").textContent = paused ? "Play" : "Pause";
+    button.querySelector("span").textContent = paused ? tr("Play", "Reproducir") : tr("Pause", "Pausar");
     button.querySelector("use").setAttribute("href", paused ? "#play-icon" : "#pause-icon");
     update(true);
   };
