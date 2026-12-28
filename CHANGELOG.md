@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0
+## 0.1.5
 
 - Change an idle server's port from the menu. Trayserve updates the address, health check and matching start argument together. The menu shows the name and PID of each listener on the health port.
 - List local configuration files in `projects.txt` to reserve ports even when a server is stopped. Run `trayserve --projects` to see the list and current assignments.
