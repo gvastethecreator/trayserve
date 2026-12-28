@@ -18,24 +18,14 @@
 | Project | Copyright | License | In |
 |---|---|---|---|
 | adler2 | Copyright (c) Jonas Schievink, oyvindln | 0BSD OR MIT OR Apache-2.0 | macOS, Linux |
-| arc-swap | Copyright (c) Michal 'vorner' Vaner | MIT OR Apache-2.0 | Linux |
-| async-broadcast | Copyright (c) Stjepan Glavina, Yoshua Wuyts, Zeeshan Ali Khan | MIT OR Apache-2.0 | Linux |
-| async-channel, async-io, async-lock, async-process, async-task, fastrand | Copyright (c) Stjepan Glavina | Apache-2.0 OR MIT | Linux |
-| async-executor, event-listener, polling | Copyright (c) Stjepan Glavina, John Nunley | Apache-2.0 OR MIT | Linux |
-| async-signal, event-listener-strategy | Copyright (c) John Nunley | Apache-2.0 OR MIT | Linux |
-| atomic-waker, futures-lite | Copyright (c) Stjepan Glavina, Contributors to futures-rs | Apache-2.0 OR MIT | Linux |
 | bitflags | Copyright (c) The Rust Project Developers | MIT OR Apache-2.0 | macOS, Linux |
 | block2, objc2, objc2-encode | Copyright (c) Mads Marquart | MIT | macOS |
-| blocking | Copyright (c) The blocking developers | Apache-2.0 OR MIT | Linux |
 | cfg-if | Copyright (c) Alex Crichton | MIT OR Apache-2.0 | macOS, Linux |
-| concurrent-queue | Copyright (c) Stjepan Glavina, Taiki Endo, John Nunley | Apache-2.0 OR MIT | Linux |
 | crc32fast | Copyright (c) Sam Rijs, Alex Crichton | MIT OR Apache-2.0 | macOS, Linux |
 | crossbeam-queue | Copyright (c) The crossbeam-queue developers | MIT OR Apache-2.0 | Linux |
 | crossbeam-utils | Copyright (c) The crossbeam-utils developers | MIT OR Apache-2.0 | Linux |
 | dispatch2 | Copyright (c) Mads Marquart, Mary | Zlib OR Apache-2.0 OR MIT | macOS |
-| endi, zbus, zbus_names, zcheapstr, zvariant | Copyright (c) Zeeshan Ali Khan | MIT | Linux |
-| enumflags2 | Copyright (c) maik klein, Maja Kądziołka | MIT OR Apache-2.0 | Linux |
-| errno | Copyright (c) Chris Wong, Dan Gohman | MIT OR Apache-2.0 | Linux |
+| endi, zcheapstr | Copyright (c) Zeeshan Ali Khan | MIT | Linux |
 | fdeflate, png | Copyright (c) The image-rs Developers | MIT OR Apache-2.0 | macOS, Linux |
 | flate2 | Copyright (c) Alex Crichton, Josh Triplett | MIT OR Apache-2.0 | macOS, Linux |
 | futures-channel | Copyright (c) The futures-channel developers | MIT OR Apache-2.0 | Linux |
@@ -46,7 +36,6 @@
 | hex | Copyright (c) KokaKiwi | MIT OR Apache-2.0 | Linux |
 | ksni | Copyright (c) iovxw | Unlicense | Linux |
 | libc | Copyright (c) The libc developers | MIT OR Apache-2.0 | macOS, Linux |
-| linux-raw-sys | Copyright (c) Dan Gohman | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Linux |
 | miniz_oxide | Copyright (c) Frommi, oyvindln, Rich Geldreich richgel99@gmail.com | MIT OR Zlib OR Apache-2.0 | macOS, Linux |
 | objc2-app-kit | Copyright (c) The objc2-app-kit developers | Zlib OR Apache-2.0 OR MIT | macOS |
 | objc2-cloud-kit | Copyright (c) The objc2-cloud-kit developers | Zlib OR Apache-2.0 OR MIT | macOS |
@@ -59,23 +48,20 @@
 | objc2-foundation | Copyright (c) The objc2-foundation developers | MIT | macOS |
 | objc2-quartz-core | Copyright (c) The objc2-quartz-core developers | Zlib OR Apache-2.0 OR MIT | macOS |
 | ordered-stream | Copyright (c) Daniel De Graaf, Zeeshan Ali Khan | MIT OR Apache-2.0 | Linux |
-| parking | Copyright (c) Stjepan Glavina, The Rust Project Developers | Apache-2.0 OR MIT | Linux |
 | pin-project-lite | Copyright (c) The pin-project-lite developers | Apache-2.0 OR MIT | Linux |
-| piper | Copyright (c) Stjepan Glavina, John Nunley | MIT OR Apache-2.0 | Linux |
 | proc-macro2 | Copyright (c) David Tolnay, Alex Crichton | MIT OR Apache-2.0 | Linux |
 | quote, syn | Copyright (c) David Tolnay | MIT OR Apache-2.0 | Linux |
-| rustix | Copyright (c) Dan Gohman, Jakub Konka | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Linux |
+| rustc-hash | Copyright (c) The Rust Project Developers | Apache-2.0 OR MIT | Linux |
 | serde, serde_core | Copyright (c) Erick Tryzelaar, David Tolnay | MIT OR Apache-2.0 | Linux |
-| signal-hook-registry | Copyright (c) Michal 'vorner' Vaner, Masaki Hara | MIT OR Apache-2.0 | Linux |
 | simd-adler32 | Copyright (c) Marvin Countryman | MIT | macOS, Linux |
 | slab | Copyright (c) Carl Lerche | MIT | Linux |
 | task-local | Copyright (c) The task-local developers | MIT OR Apache-2.0 | Linux |
-| tracing | Copyright (c) Eliza Weisman, Tokio Contributors | MIT | Linux |
-| tracing-core | Copyright (c) Tokio Contributors | MIT | Linux |
 | unicode-ident | Copyright (c) David Tolnay | (MIT OR Apache-2.0) AND Unicode-3.0 | Linux |
 | uuid | Copyright (c) The uuid developers | Apache-2.0 OR MIT | Linux |
 | winnow | Copyright (c) The winnow developers | MIT | Linux |
-| zvariant_utils | Copyright (c) Zeeshan Ali Khan, turbocooler | MIT | Linux |
+| zbus, zbus_utils | Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors | MIT | Linux |
+| zocket | Copyright (c) 2026 Zeeshan Ali Khan & zocket contributors | MIT | Linux |
+| zruntime | Copyright (c) 2026 Zeeshan Ali Khan & zruntime contributors | MIT | Linux |
 
 ## MIT License
 

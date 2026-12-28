@@ -8,7 +8,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $Version = '0.1.5'
-$Sha256 = 'a5c647372a79117b144583b9d6b27599a86ef0155907a284214b2cff6f617184'
+$Sha256 = '615aa12fcd0e6303aab8880764b201dd05016bcf7549364f6b01adf23aea7256'
 
 # One copy per version, shared by all your projects.
 $dir = Join-Path $env:LOCALAPPDATA "trayserve\$Version"

@@ -1,4 +1,4 @@
 # Pinned so that the same source gives the same exe, and so the same SHA256 in template/get.ps1.
 [toolchain]
-channel = "1.100.1"
+channel = "1.101.0"
 components = ["clippy", "rustfmt"]

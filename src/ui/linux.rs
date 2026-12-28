@@ -4,7 +4,7 @@
 use super::fail;
 use crate::app::{self, Action, Item};
 use ksni::blocking::{Handle, TrayMethods};
-use ksni::menu::{CheckmarkItem, StandardItem, SubMenu};
+use ksni::menu::{CheckmarkItem, StandardItem, Submenu};
 use ksni::{Icon, MenuItem, ToolTip};
 use std::io::{self, Write};
 use std::os::fd::AsRawFd;
@@ -75,7 +75,7 @@ impl ksni::Tray for Tray {
         }
     }
 
-    fn activate(&mut self, _x: i32, _y: i32) {
+    fn activate(&mut self, _x: i32, _y: i32, _xdg_token: Option<String>) {
         app::act(Action::Open(0), None, "click on the icon");
     }
 
@@ -102,7 +102,7 @@ fn item(it: Item, cfg: &Arc<Config>) -> MenuItem<Tray> {
     let (text, action, enabled, checked) = match it {
         Item::Line => return MenuItem::Separator,
         Item::Sub { label: text, items } => {
-            return SubMenu {
+            return Submenu {
                 label: label(&text),
                 submenu: items.into_iter().map(|it| item(it, cfg)).collect(),
                 ..Default::default()
@@ -117,7 +117,7 @@ fn item(it: Item, cfg: &Arc<Config>) -> MenuItem<Tray> {
         } => (label, action, enabled, checked),
     };
     let cfg = cfg.clone();
-    let activate: Box<dyn Fn(&mut Tray) + Send> = Box::new(move |_| {
+    let activate = Box::new(move |_: &mut Tray, _: Option<String>| {
         if let Some(a) = action {
             app::act(a, Some(&cfg), "from the menu");
         }
