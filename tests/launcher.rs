@@ -60,6 +60,9 @@ fn launcher_reports_missing_tray_host() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{output:?}");
     assert!(output.stdout.is_empty(), "{output:?}");
-    assert!(stderr.contains("ServiceUnknown"), "{stderr}");
+    assert!(
+        stderr.contains("no StatusNotifierWatcher is available"),
+        "{stderr}"
+    );
     assert!(stderr.contains("AppIndicator extension"), "{stderr}");
 }
