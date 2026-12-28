@@ -10,7 +10,7 @@ mod app;
 mod ui;
 
 use std::path::{Path, PathBuf};
-use trayserve::config;
+use trayserve::config::{self, projects::Projects};
 use trayserve::journal;
 use trayserve::proc;
 use ui::fail;
@@ -28,6 +28,9 @@ fn config_path(arg: Option<String>) -> PathBuf {
 const HELP: &str = "trayserve [tray.toml]                      show the icon
 trayserve --autostart on|off [tray.toml]   show it, or stop showing it, when you sign in
 trayserve --check <tray.toml | icon>       say what is wrong with a file, without showing anything
+trayserve --projects [port]               list local project ports or test a reservation
+  projects.txt: one absolute config path per line in the trayserve data folder.
+  Use ports 1-65535. Change port checks stopped projects before saving.
 trayserve --version";
 
 /// `--check`: says on stderr what is wrong with a config or an icon, and never opens a dialog.
@@ -89,6 +92,23 @@ fn check(path: &Path) -> i32 {
             return 1;
         }
     }
+    let reservations = || -> Result<(), String> {
+        let canonical = path.canonicalize().map_err(|e| e.to_string())?;
+        let others = Projects::load(Some(&canonical))?;
+        for server in &cfg.servers {
+            if let Some(warning) = server.port_warning() {
+                eprintln!("{}: {warning}", server.name);
+            }
+            for port in server.ports() {
+                others.available(port)?;
+            }
+        }
+        Ok(())
+    };
+    if let Err(e) = reservations() {
+        eprintln!("{e}");
+        return 1;
+    }
     if proc::running(&cfg.id) {
         eprintln!("an icon with id {} is already running", cfg.id);
         return 2;
@@ -118,6 +138,20 @@ fn main() {
     let first = args.next();
     match first.as_deref() {
         Some("--check") => std::process::exit(check(Path::new(&args.next().unwrap_or_default()))),
+        Some("--projects") => {
+            let result = Projects::load(None).and_then(|projects| match args.next() {
+                Some(port) => projects.available(config::port::number(&port)?),
+                None => {
+                    ui::print(&projects.listing()?);
+                    Ok(())
+                }
+            });
+            if let Err(e) = result {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+            return;
+        }
         Some("--version") => return ui::print(concat!("trayserve ", env!("CARGO_PKG_VERSION"))),
         Some("--help") => return ui::print(HELP),
         _ => {}

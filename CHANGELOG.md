@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- Change an idle server's port from the menu. Trayserve updates the address, health check and matching start argument together. The menu shows the name and PID of each listener on the health port.
+- List local configuration files in `projects.txt` to reserve ports even when a server is stopped. Run `trayserve --projects` to see the list and current assignments.
+- Port values must be digits from 1 to 65535. The menu and `--check` warn about a mismatched `--port`. A separate health port remains valid.
+- `init` passes the port and strict port option to `vite dev` and `vite serve` just as it does to `vite`. The Linux port dialog uses Zenity.
+
 ## 0.1.4
 
 - The same program as 0.1.3, published again. Nothing changes in how it works.

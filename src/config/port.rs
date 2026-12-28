@@ -4,31 +4,40 @@ use std::fs;
 use std::io::Write;
 use std::path::Path;
 
-/// Only offer the edit when all the places that use the port can be kept in step.
-pub fn editable(s: &Server) -> bool {
-    if !Url::parse(&s.url).is_ok_and(|u| u.port == s.health.port) {
-        return false;
+/// Match the input field, URLs and command arguments exactly, including pasted text.
+pub fn number(text: &str) -> Result<u16, &'static str> {
+    if text.len() <= 5
+        && text.bytes().all(|b| b.is_ascii_digit())
+        && let Ok(n @ 1..) = text.parse::<u16>()
+    {
+        return Ok(n);
     }
-    s.start.is_empty() || argument(s).is_some()
+    Err("Enter a port from 1 to 65535 using digits only.")
 }
 
-fn argument(s: &Server) -> Option<usize> {
-    let port = s.health.port.to_string();
-    let mut flags = s
-        .start
-        .iter()
-        .enumerate()
-        .skip(1)
-        .filter(|(_, a)| a.as_str() == "--port" || a.starts_with("--port="));
-    let (i, flag) = flags.next()?;
-    if flags.next().is_some() {
-        return None;
+/// Only offer the edit when all the places that use the port can be kept in step.
+pub fn editable(s: &Server) -> bool {
+    s.open_port == s.health.port
+        && (s.start.is_empty() || s.port_arg.is_some_and(|(_, p)| p == s.open_port))
+}
+
+fn flags(start: &[String]) -> impl Iterator<Item = (usize, &str)> {
+    start.iter().enumerate().skip(1).filter_map(|(i, flag)| {
+        if flag == "--port" {
+            Some((i + 1, start.get(i + 1).map_or("", String::as_str)))
+        } else {
+            flag.strip_prefix("--port=").map(|value| (i, value))
+        }
+    })
+}
+
+pub(super) fn argument(start: &[String]) -> Result<Option<(usize, u16)>, &'static str> {
+    let mut single = None;
+    for (count, (i, value)) in flags(start).enumerate() {
+        let port = number(value)?;
+        single = (count == 0).then_some((i, port));
     }
-    if flag == "--port" {
-        (s.start.get(i + 1)? == &port).then_some(i + 1)
-    } else {
-        (flag.strip_prefix("--port=")? == port).then_some(i)
-    }
+    Ok(single)
 }
 
 /// Keep the quoting, trailing comments and all other arguments intact.
@@ -78,7 +87,7 @@ fn edited(original: &str, dir: &Path, s: &Server, port: u16) -> Result<String, S
     if port == 0 || !editable(s) {
         return Err("Use a port from 1 to 65535 and an explicit --port in start.".into());
     }
-    let index = argument(s);
+    let index = s.port_arg.map(|(i, _)| i);
     let mut section = None;
     let mut out = String::with_capacity(original.len());
     for (i, raw) in text.split_inclusive('\n').enumerate() {
@@ -110,8 +119,19 @@ fn edited(original: &str, dir: &Path, s: &Server, port: u16) -> Result<String, S
 pub fn save(path: &Path, server: &Server, port: u16) -> Result<(), String> {
     let dir = path.parent().ok_or("Missing folder")?;
     let path = path.canonicalize().map_err(|e| e.to_string())?;
+    // Serialize tray edits through the list until the atomic replacement is complete.
+    let projects = super::projects::Projects::for_edit(&path)?;
+    projects.available(port)?;
     let original = fs::read_to_string(&path).map_err(|e| e.to_string())?;
     let updated = edited(&original, dir, server, port)?;
+    if crate::proc::taken(port).is_some() {
+        return Err(format!(
+            "Port {port} is already in use. Choose another port."
+        ));
+    }
+    // Catch ports reserved by the OS as well as listeners.
+    let _check = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port))
+        .map_err(|_| format!("Port {port} is unavailable. Choose another port."))?;
     let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
     let mut file = fs::File::create_new(&tmp).map_err(|e| e.to_string())?;
     let write = || -> std::io::Result<()> {
@@ -157,6 +177,15 @@ mod tests {
                 .unwrap()
                 .contains("'--port=4567'")
         );
+        let separate = text.replace("127.0.0.1:4555", "127.0.0.1:4599");
+        let separate = parse(&separate, dir).unwrap();
+        assert!(separate.servers[0].port_warning().is_none());
+        assert!(!editable(&separate.servers[0]));
+        let mismatch = text.replace("--port=4556", "--port=4567");
+        let mismatch = parse(&mismatch, dir).unwrap();
+        let warning = mismatch.servers[1].port_warning().unwrap();
+        assert!(warning.contains("4556") && warning.contains("4567"));
+        assert!(!editable(&mismatch.servers[1]));
         let fixed = text.replace("'--port', ", "");
         assert!(!editable(&parse(&fixed, dir).unwrap().servers[0]));
     }

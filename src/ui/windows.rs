@@ -175,13 +175,17 @@ pub fn ask_port(name: &str, current: u16) -> Result<Option<u16>, String> {
                     SetDlgItemInt(d, 202, u32::from(*port), 0);
                 }
                 WM_COMMAND if wp as u16 == IDOK as u16 => {
-                    let port = GetDlgItemInt(d, 202, null_mut(), 0);
-                    if (1..=65535).contains(&port) {
+                    // ES_NUMBER still allows pasted text. Read one extra character so
+                    // an overlong entry can never be accepted as a five-digit prefix.
+                    let mut buf = [0u16; 7];
+                    let len = GetDlgItemTextW(d, 202, buf.as_mut_ptr(), buf.len() as i32);
+                    let value = String::from_utf16_lossy(&buf[..len as usize]);
+                    if let Ok(port) = trayserve::config::port::number(&value) {
                         EndDialog(d, port as isize);
                     } else {
                         MessageBoxW(
                             d,
-                            wide("Enter a port from 1 to 65535.").as_ptr(),
+                            wide("Enter a port from 1 to 65535 using digits only.").as_ptr(),
                             wide("Change port").as_ptr(),
                             MB_OK | MB_ICONWARNING,
                         );

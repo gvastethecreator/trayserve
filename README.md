@@ -4,7 +4,7 @@ A tray icon for your project's local server. Its color shows how the server is d
 
 ![The tray icon in its four states, responding, warning, failing and stopped, on a dark and a light taskbar](https://raw.githubusercontent.com/gvastethecreator/trayserve/main/docs/states.svg)
 
-trayserve is one small program (about 390 KB on Windows) with no runtime and no background service. Each project you add it to gets its own icon, and one icon can watch several servers, such as a front end and an API.
+trayserve is one small program (420 KiB on Windows) with no runtime and no background service. Each project you add it to gets its own icon, and one icon can watch several servers, such as a front end and an API.
 
 ## Add it to a project
 
@@ -64,6 +64,28 @@ Only `http://localhost` and `http://127.0.0.1` addresses are accepted. Paths are
 
 `start` runs code on your PC, like a `package.json` script. **Showing the icon of someone else's project can run their code**: with `autostart = true`, the icon runs `start` without asking, so read `tray.toml` first. `start` runs hidden, without a window. If your server opens the browser by itself, turn that off, or Stop may close that browser too.
 
+### Change a port
+
+Stop the server, then choose **Change port** in its menu. Enter 1 to 65535 using digits only. Saving updates `url`, `health` and the port in `start` together in `tray.toml`. If a check fails, the file stays as it was. The usual development script keeps its own defaults. Browser storage stays at the old address.
+
+The menu offers the change when the URL and health port match and the start command has one matching `--port NUMBER` or `--port=NUMBER`. It also works without a start command. A separate health port is valid and needs a manual edit. If a single `--port` differs from the URL, the menu and `--check` warn you. On Linux, the port dialog uses Zenity.
+
+For a simple `vite`, `vite dev` or `vite serve` script, `init` passes the port and requests strict port handling. With npm the generated command includes `--` before the flags.
+
+### Keep ports distinct across projects
+
+Run `npx trayserve --projects` to see the list location and each project's current ports. Create the optional `projects.txt` there in UTF-8. Add one absolute path to a local configuration file per line, without quotes. Blank lines and lines starting with `#` are ignored.
+
+| System | List location |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\trayserve\projects.txt` |
+| macOS | `~/Library/Application Support/trayserve/projects.txt` |
+| Linux | `$XDG_DATA_HOME/trayserve/projects.txt` (default `~/.local/share/trayserve/projects.txt`) |
+
+List each project once, including new ones after `init`. Trayserve reads these files again before saving, so a stopped project keeps its port. The list stays on this machine. Update or remove a path if the project moves or goes away. An unreadable entry prevents saving.
+
+Run `npx trayserve --projects 3000` to check a reservation. It exits with code 1 and names the project if the port is listed. This checks the files only. **Change port** also checks for active listeners and ports the OS cannot use.
+
 ### Several servers
 
 One icon can watch a front end and an API. Keep the project's keys (`icon`, `name`, `id`, `interval`, `notify`) at the top, and give each server a `[name]` section with its own `url` and, optionally, `health`, `start`, `cwd` and `autostart`:
@@ -99,6 +121,7 @@ The dot is red when a server stops answering. It is gray when the server has nev
 
 ## What Start, Stop and Restart do
 
+- The menu shows the program name and process ID (PID) for each listener on the health port. If the name is unavailable, the PID still identifies the process.
 - **Stop closes the server, whoever started it** (the icon, a terminal or another program). It ends the server this icon started, then whatever else listens on the server's port, each with the processes it created. Stop does not ask, so give each server its own port.
 - The icon remembers the server it started, even if you close the icon and open it again.
 - **Start never opens a second copy.** If something already uses the port, Start says which program, and Stop or Restart closes it.
@@ -138,6 +161,8 @@ The file never holds commands, arguments or addresses. Past 64 KB it becomes `tr
 **Update:** update the package, close the icon and run `npx trayserve` again. If the icon shows when you sign in, it moves that entry to the new version by itself.
 
 **Remove:**
+
+If this project is listed in `projects.txt`, remove its line before deleting the configuration. Run `trayserve --projects` to check the remaining entries.
 
 1. Turn off showing the icon at sign-in, before you delete the project: uncheck its entry in the menu, or run `npx trayserve --autostart off`.
 2. Stop the server, and close the icon.

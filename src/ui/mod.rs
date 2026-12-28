@@ -54,13 +54,11 @@ pub fn ask_port(name: &str, current: u16) -> Result<Option<u16>, String> {
     if !result.status.success() {
         return Ok(None);
     }
-    String::from_utf8_lossy(&result.stdout)
-        .trim()
-        .parse::<u16>()
-        .ok()
-        .filter(|p| *p != 0)
+    let text = String::from_utf8_lossy(&result.stdout);
+    let value = text.strip_suffix('\n').unwrap_or(&text);
+    trayserve::config::port::number(value)
         .map(Some)
-        .ok_or_else(|| "Enter a port from 1 to 65535.".into())
+        .map_err(String::from)
 }
 
 /// The dot of the picture on screen. `None`: draw it again, as after an edit of the icon.

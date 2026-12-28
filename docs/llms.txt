@@ -73,6 +73,14 @@ Stop the server first. Choose **Change port** in the menu or the server's submen
 
 Keep the same port in `url`, `health` and `start`. For a Vite script, for example, use `start = ["pnpm", "run", "dev", "--port", "45333", "--strictPort"]`. With npm put `"--"` before `"--port"`. The menu recognizes a single `--port NUMBER` or `--port=NUMBER`. It also works without a start command. Other commands and separate health ports need a manual edit. The Linux dialog uses Zenity.
 
+Use 1 to 65535, digits only. `init` forwards the port and strict port option to simple `vite`, `vite dev` and `vite serve` scripts. The menu and `--check` warn if the only explicit `--port` differs from `url`. A separate `health` port is valid. The menu names the process and PID listening on the health port.
+
+### Keep ports unique across projects
+
+Run `trayserve --projects` for the local list path and the current ports. In the optional UTF-8 file `projects.txt`, use one absolute local path to a tray config per line, without quotes. A line starting with # is a comment. Keep this file out of the repository. Add new projects explicitly and remove paths that no longer exist.
+
+`trayserve --projects 3000` checks the list for port 3000. Exit 1 means it is reserved or a check failed. It does not check for listeners. `init`, `--check` and **Change port** check the listed projects even if they are stopped. The menu also checks live listeners. If the edit fails, the original file stays intact.
+
 ### Several servers
 
 Keep `icon`, `name`, `id`, `interval` and `notify` at the top. Give each server a `[name]` section with its own `url`, and `health`, `start`, `cwd`, `autostart` if needed. Up to 6 servers, each on its own port. `init` writes one server: add the sections by hand, then run `--check`.
@@ -104,6 +112,7 @@ Any 2xx answer means "responding". If `health` returns JSON, these fields are us
 ```
 trayserve init <url> [icon]          create tray/tray.toml
 trayserve [tray.toml]                show the icon (default: tray/tray.toml)
+trayserve --projects [port]          show the list or check a reservation
 trayserve --check [tray.toml]        check without showing anything: exit 0 fine, 1 not, 2 already running
 trayserve --autostart on|off [file]  show it, or stop showing it, when the user signs in
 trayserve --version
@@ -116,6 +125,8 @@ Errors go to stderr as `trayserve: <reason>` with exit code 1.
 Stop closes the server whoever started it: the one this icon started, then any other process that listens on the server's port, each with its child processes, without asking. Restart is Stop, then Start. Close trayserve closes the icon and leaves the servers running.
 
 ## Remove it
+
+If this project is listed in `projects.txt`, remove its line before deleting the configuration. Run `trayserve --projects` to check the remaining entries.
 
 1. `npx trayserve --autostart off` if it shows at sign-in.
 2. Tell the user to close the icon (menu, Close trayserve).

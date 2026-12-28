@@ -164,8 +164,8 @@ fn text(label: String) -> Item {
 }
 
 /// One server as the menu sees it.
-#[derive(Clone, Copy)]
 struct View {
+    listeners: Vec<u32>,
     up: bool,
     /// Something runs on its port: the server this icon started, or one started elsewhere.
     running: bool,
@@ -173,7 +173,7 @@ struct View {
 }
 
 /// Start, Restart and Stop of one server, and what it runs.
-fn controls(s: &Server, v: View, i: Option<usize>) -> Vec<Item> {
+fn controls(s: &Server, v: &View, i: Option<usize>) -> Vec<Item> {
     let mut m = Vec::new();
     if v.start {
         m.push(entry("Start", Action::Start(i), !(v.up || v.running)));
@@ -181,6 +181,13 @@ fn controls(s: &Server, v: View, i: Option<usize>) -> Vec<Item> {
     }
     if v.start || v.running {
         m.push(entry("Stop", Action::Stop(i), v.running));
+    }
+    for &pid in &v.listeners {
+        let name = proc::image_name(pid).unwrap_or_else(|| "Unknown process".into());
+        m.push(text(format!("Port {}: {name} (PID {pid})", s.health.port)));
+    }
+    if let Some(warning) = s.port_warning() {
+        m.push(text(warning));
     }
     if v.start {
         let cmd: String = s.start.join(" ").chars().take(90).collect();
@@ -208,8 +215,10 @@ pub fn menu() -> Option<(Vec<Item>, Config)> {
         .map(|(i, s)| {
             let seen = seen.get(i).copied().unwrap_or_default();
             // A server started in a terminal listens too, and Stop ends it as well.
-            let running = seen.ours || proc::listeners(s.health.port).iter().any(|p| *p > 4);
+            let listeners = proc::listeners(s.health.port);
+            let running = seen.ours || listeners.iter().any(|p| *p > 4);
             View {
+                listeners,
                 up: seen.up,
                 running,
                 start: !s.start.is_empty(),
@@ -219,7 +228,7 @@ pub fn menu() -> Option<(Vec<Item>, Config)> {
     let mut m = Vec::new();
     if let [s] = &cfg.servers[..] {
         m.push(entry(format!("Open {}", cfg.name), Action::Open(0), true));
-        let c = controls(s, views[0], None);
+        let c = controls(s, &views[0], None);
         if !c.is_empty() {
             m.push(Item::Line);
         }
@@ -241,7 +250,7 @@ pub fn menu() -> Option<(Vec<Item>, Config)> {
             views.iter().any(|v| v.running),
         ));
         for (i, (s, v)) in cfg.servers.iter().zip(&views).enumerate() {
-            let mut items = controls(s, *v, Some(i));
+            let mut items = controls(s, v, Some(i));
             if items.is_empty() {
                 items.push(text("Add start to tray.toml to start it here".into()));
             }
@@ -642,20 +651,11 @@ impl Worker {
         if run.ours() || run.starting_until.is_some() || proc::taken(run.port()).is_some() {
             return Err("Stop this server before changing its port.".into());
         }
-        if proc::taken(port).is_some() {
-            return Err(format!(
-                "Port {port} is already in use. Choose another port."
-            ));
-        }
-        // Catch ports reserved by the OS as well as listeners.
-        let check = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port))
-            .map_err(|_| format!("Port {port} is unavailable. Choose another port."))?;
         config::port::save(&self.path, old, port)?;
         journal::log(&format!(
             "changed [{}] port {} to {port} from the menu",
             old.name, old.health.port
         ));
-        drop(check);
         self.stamp[0] = None;
         self.reload();
         self.poll();

@@ -6,6 +6,7 @@
 use std::path::{Path, PathBuf};
 
 pub mod port;
+pub mod projects;
 
 /// A loopback `http://` address.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,8 +40,7 @@ impl Url {
         let (host, port) = match auth.rsplit_once(':') {
             Some((h, p)) => (
                 h,
-                p.parse::<u16>()
-                    .map_err(|_| format!("invalid port in {s}"))?,
+                port::number(p).map_err(|e| format!("invalid port in {s}. {e}"))?,
             ),
             None => (auth, 80),
         };
@@ -65,6 +65,9 @@ pub struct Server {
     /// Whether it has a section of its own.
     pub section: bool,
     pub url: String,
+    pub open_port: u16,
+    /// The single explicit --port argument (value index and port), when unambiguous.
+    pub port_arg: Option<(usize, u16)>,
     pub health: Url,
     pub cwd: PathBuf,
     pub start: Vec<String>,
@@ -76,6 +79,31 @@ impl Server {
     /// `None` for the keys at the top.
     pub fn key(&self) -> Option<&str> {
         self.section.then_some(self.name.as_str())
+    }
+
+    pub fn port_warning(&self) -> Option<String> {
+        let (_, port) = self.port_arg?;
+        (port != self.open_port).then(|| {
+            format!(
+                "Warning: start uses --port {port} but the URL uses {}.",
+                self.open_port
+            )
+        })
+    }
+
+    /// Each server owns its browser, probe and explicit command ports.
+    pub fn ports(&self) -> impl Iterator<Item = u16> + '_ {
+        let open = self.open_port;
+        let health = self.health.port;
+        [
+            Some(open),
+            (open != health).then_some(health),
+            self.port_arg
+                .map(|(_, p)| p)
+                .filter(|p| *p != open && *p != health),
+        ]
+        .into_iter()
+        .flatten()
     }
 }
 
@@ -305,11 +333,13 @@ pub fn parse(text: &str, dir: &Path) -> Result<Config, String> {
     }
     // Stop ends what listens on the port: two servers on one port would stop each other.
     for (i, s) in servers.iter().enumerate() {
-        if let Some(o) = servers[..i].iter().find(|o| o.health.port == s.health.port) {
-            return Err(format!(
-                "{} and {} both use port {}. Each server needs its own port",
-                o.name, s.name, s.health.port
-            ));
+        for port in s.ports() {
+            if let Some(o) = servers[..i].iter().find(|o| o.ports().any(|p| p == port)) {
+                return Err(format!(
+                    "{} and {} both use port {}. Each server needs its own port",
+                    o.name, s.name, port
+                ));
+            }
         }
     }
     let first = &servers[0];
@@ -350,11 +380,12 @@ fn server(
 ) -> Result<Server, String> {
     let health = map.text("health")?;
     let cwd = map.text("cwd")?.map(|v| local("cwd", v)).transpose()?;
-    let start = match map.take("start") {
-        None => Vec::new(),
+    let (start, port_arg) = match map.take("start") {
+        None => (Vec::new(), None),
         Some((Value::List(l), n)) if !l.is_empty() && !l[0].is_empty() => {
             local("the program of start", (l[0].clone(), n))?;
-            l
+            let arg = port::argument(&l).map_err(|e| format!("line {n}: start: {e}"))?;
+            (l, arg)
         }
         Some((_, n)) => {
             return Err(format!(
@@ -373,12 +404,14 @@ fn server(
         Some((_, n)) => return Err(format!("line {n}: autostart must be true or false")),
     };
     let address = |(s, n): &(String, usize)| Url::parse(s).map_err(|m| format!("line {n}: {m}"));
-    address(&url)?;
+    let open = address(&url)?;
     let health = address(health.as_ref().unwrap_or(&url))?;
     Ok(Server {
         name,
         section,
         url: url.0,
+        open_port: open.port,
+        port_arg,
         health,
         cwd: cwd
             .map(|c| join(&c))
@@ -559,6 +592,26 @@ mod tests {
                 "url = \"https://localhost/\"\nicon = \"a.ico\"".into(),
                 "line 1:",
                 "http://",
+            ),
+            (
+                "url = 'http://localhost:0/'\nicon = 'i'".into(),
+                "line 1:",
+                "65535",
+            ),
+            (
+                format!("{ok}health = 'http://localhost:65536'"),
+                "line 3:",
+                "65535",
+            ),
+            (
+                format!("{ok}start = ['vite', '--port=0']"),
+                "line 3: start:",
+                "65535",
+            ),
+            (
+                format!("{ok}start = ['vite', '--port', '1234abc']"),
+                "line 3: start:",
+                "digits",
             ),
             ("url = http://localhost/".into(), "line 1:", "quotes"),
             (format!("{ok}title = \"x\""), "line 3:", "Valid keys"),

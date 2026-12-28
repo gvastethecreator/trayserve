@@ -27,6 +27,10 @@ const HELP = `trayserve ${version}: a tray icon for your project's local server
   trayserve init <url> [icon]            create tray/tray.toml with an .ico or .png of the project
   trayserve [tray.toml]                  show the icon (default: tray/tray.toml)
   trayserve --autostart on|off [file]    show it, or stop showing it, when you sign in
+  trayserve --projects [port]            list local project ports or check a reservation
+                                         (projects.txt, one absolute config path per line)
+  Ports: use digits from 1 to 65535. Change port checks stopped projects on the list.
+  The menu shows the listener and PID. --check warns if --port differs from the URL.
   trayserve --check [tray.toml]          check it without showing anything. Exit code 0: fine,
                                          1: not (says why), 2: its icon is already running
 `;
@@ -110,6 +114,7 @@ function check(exe, file) {
   const why = (r.stderr ?? "").trim();
   if (![0, 1, 2].includes(r.status))
     fail(why || `the program could not check ${file} (exit ${r.status ?? r.signal})`);
+  if (r.status === 0 && why) console.error(why);
   return { code: r.status, why };
 }
 
@@ -150,7 +155,7 @@ function devCommand(port) {
   const command = [manager, "run", script];
   // Only forward the port to a recognizable Vite server. A wrapper may use its own flags.
   const dev = scripts[script].trim();
-  if (/^(?:vite(?=$|\s+-)|vp\s+dev\b)/.test(dev) && !/[&|;<>\r\n]/.test(dev)) {
+  if (/^(?:vite(?:\s+(?:dev|serve))?(?=$|\s+-)|vp\s+dev\b)/.test(dev) && !/[&|;<>\r\n]/.test(dev)) {
     if (manager === "npm") command.push("--");
     command.push("--port", String(port));
     if (!/\s--strictPort\b/.test(dev)) command.push("--strictPort");
@@ -158,17 +163,27 @@ function devCommand(port) {
   return command;
 }
 
+function projects(exe, port) {
+  const args = port === undefined ? ["--projects"] : ["--projects", String(port)];
+  const r = spawnSync(exe, args, { encoding: "utf8", windowsHide: true });
+  if (r.error) fail(r.error.message);
+  if (r.status !== 0) fail(r.stderr.trim() || "could not check the project list");
+  if (r.stdout) process.stdout.write(r.stdout);
+}
+
 function init(url, chosen) {
   if (!url) fail("init needs the address of your server, for example http://localhost:3000");
   const port = /^http:\/\/(?:127\.0\.0\.1|localhost)(?::(\d{1,5}))?(?:[/?#][^\s"'\\]*)?$/i.exec(url);
-  if (!port || +(port[1] ?? 80) > 65535)
-    fail(`${url} is not an http://localhost or http://127.0.0.1 address`);
+  if (!port) fail(`${url} is not an http://localhost or http://127.0.0.1 address`);
+  const number = Number(port[1] ?? 80);
+  if (number < 1 || number > 65535) fail("use a port from 1 to 65535");
   const config = resolve("tray", "tray.toml");
   if (existsSync(config)) fail("tray/tray.toml already exists, nothing was changed");
 
   // Before anything is written: a broken package.json must leave the project as it was.
-  const start = devCommand(Number(port[1] ?? 80));
+  const start = devCommand(number);
   const exe = program();
+  projects(exe, number);
   let icon = chosen;
   if (chosen) {
     const { code, why } = existsSync(chosen) ? check(exe, resolve(chosen)) : {};
@@ -228,7 +243,7 @@ function checkOnly(arg) {
   const file = config(arg);
   const { code, why } = check(program(), file);
   if (code === 1) fail(why || "the program could not check the file");
-  say(code === 2 ? why : `${relative(".", file)} is fine`);
+  if (code === 2 || !why) say(why || `${relative(".", file)} is fine`);
   process.exit(code);
 }
 
@@ -287,6 +302,7 @@ if (first === "--help" || first === "-h") process.stdout.write(HELP);
 else if (first === "--version" || first === "-v") console.log(version);
 else if (first === "init") init(...rest);
 else if (first === "--autostart") autostart(...rest);
+else if (first === "--projects") projects(program(), rest[0]);
 else if (first === "--check") checkOnly(rest[0]);
 else if (first?.startsWith("-")) fail(`unknown option ${first}\n\n${HELP}`);
 else show(first);
