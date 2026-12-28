@@ -86,7 +86,7 @@ const islands = {
         </span>
       ),
     }));
-    return <LogoLoop logos={logos} intro={false} speed={34} gap={44} logoHeight={22} fadeOut pauseOnHover scaleOnHover={false} draggable={false} ariaLabel="Servers it works with" />;
+    return <LogoLoop logos={logos} intro={false} speed={34} gap={44} logoHeight={22} fadeOut pauseOnHover scaleOnHover={false} draggable={false} ariaLabel={document.documentElement.lang === "es" ? "Servidores compatibles" : "Servers it works with"} />;
   },
 };
 

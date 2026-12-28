@@ -1,5 +1,6 @@
 // The taskbar on the page. It follows the rules of src/main.rs: same phases, same menu, same texts.
 (() => {
+  const tr = (en, es) => globalThis.document?.documentElement.lang === "es" ? es : en;
   const { report, dot, word, tooltip, TIP_MAX } = trayStatus;
   const $ = (q, el = document) => el.querySelector(q);
   const el = (tag, props, ...kids) => {
@@ -27,17 +28,17 @@
     `{\n${Object.entries(o).map(([k, v]) => `  "${k}": ${JSON.stringify(v)}`).join(",\n")}\n}`;
 
   const servers = [
-    server("notes", "notes", 3000, "node server.js", json({ status: "ok", text: "Synced 2 min ago" })),
-    server("shop", "shop", 5173, "bun run dev", json({ status: "warn", text: "2 jobs waiting", lines: ["Last backup: yesterday"] })),
-    server("docs", "neutral", 4321, "node docs.js", json({ status: "fail", text: "Search index is missing" })),
-    server("photos", "photos", 8000, "python app.py", json({ status: "ok", text: "Up to date" }), { code: 0, stopped: true }),
+    server("notes", "notes", 3000, "node server.js", json({ status: "ok", text: tr("Synced 2 min ago", "Sincronizado hace 2 min") })),
+    server("shop", "shop", 5173, "bun run dev", json({ status: "warn", text: tr("2 jobs waiting", "2 tareas en espera"), lines: [tr("Last backup: yesterday", "Última copia: ayer")] })),
+    server("docs", "neutral", 4321, "node docs.js", json({ status: "fail", text: tr("Search index is missing", "Falta el índice de búsqueda") })),
+    server("photos", "photos", 8000, "python app.py", json({ status: "ok", text: tr("Up to date", "Al día") }), { code: 0, stopped: true }),
   ];
 
   // Small, read-only pages served by the four example projects.
   const PAGES = {
     shop: `<div class="orders">
       <div class="sales">
-        <div>Today · 3 orders<h3>$248.00</h3></div>
+        <div>${tr("Today · 3 orders", "Hoy · 3 pedidos")}<h3>$248.00</h3></div>
         <svg viewBox="0 0 180 48" aria-hidden="true">
           <path fill="#f5a32e20" d="M0 40 18 34 32 38 57 20 82 29 105 12 128 20 153 9 175 5V48H0Z"/>
           <path fill="none" stroke="#f5a32e" stroke-width="2" d="M0 40 18 34 32 38 57 20 82 29 105 12 128 20 153 9 175 5"/>
@@ -45,24 +46,24 @@
         </svg>
       </div>
       <ul>
-        <li><svg viewBox="0 0 24 24"><path d="M8 3h8l4 10H4ZM12 13v8m-5 0h10"/></svg>Walnut lamp<span>Packed</span></li>
-        <li><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM9 3v18m3-13h4"/></svg>Linen notebook<span>Waiting</span></li>
-        <li><svg viewBox="0 0 24 24"><path d="M3 6h14v10q0 4-4 4H7q-4 0-4-4ZM17 8h2a3 3 0 0 1 0 6h-2"/></svg>Ceramic mug<span>Waiting</span></li>
+        <li><svg viewBox="0 0 24 24"><path d="M8 3h8l4 10H4ZM12 13v8m-5 0h10"/></svg>${tr("Walnut lamp", "Lámpara de nogal")}<span>${tr("Packed", "Embalado")}</span></li>
+        <li><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM9 3v18m3-13h4"/></svg>${tr("Linen notebook", "Libreta de lino")}<span>${tr("Waiting", "En espera")}</span></li>
+        <li><svg viewBox="0 0 24 24"><path d="M3 6h14v10q0 4-4 4H7q-4 0-4-4ZM17 8h2a3 3 0 0 1 0 6h-2"/></svg>${tr("Ceramic mug", "Taza de cerámica")}<span>${tr("Waiting", "En espera")}</span></li>
       </ul>
     </div>`,
     notes: `<div class="notebook">
-      <aside>Today<span>Garden</span>Books<br>Groceries</aside>
-      <div><small>FRIDAY &nbsp; / &nbsp; PERSONAL</small><h3>In the garden</h3>
-      <ul><li>Plant basil</li><li>Water the herbs</li><li>Pick tomatoes</li></ul></div>
+      <aside>${tr("Today", "Hoy")}<span>${tr("Garden", "Jardín")}</span>${tr("Books", "Libros")}<br>${tr("Groceries", "Compras")}</aside>
+      <div><small>${tr("FRIDAY &nbsp; / &nbsp; PERSONAL", "VIERNES &nbsp; / &nbsp; PERSONAL")}</small><h3>${tr("In the garden", "En el jardín")}</h3>
+      <ul><li>${tr("Plant basil", "Plantar albahaca")}</li><li>${tr("Water the herbs", "Regar las hierbas")}</li><li>${tr("Pick tomatoes", "Cosechar tomates")}</li></ul></div>
     </div>`,
     docs: `<div class="manual">
-      <code>GUIDES &nbsp; / &nbsp; API</code><h3>Quickstart</h3>
-      <p>Fetch the latest posts.</p>
+      <code>${tr("GUIDES &nbsp; / &nbsp; API", "GUÍAS &nbsp; / &nbsp; API")}</code><h3>${tr("Quickstart", "Inicio rápido")}</h3>
+      <p>${tr("Fetch the latest posts.", "Consultá las publicaciones más recientes.")}</p>
       <pre><code><em>GET</em> /api/posts
 <span>200 OK</span>  application/json</code></pre>
     </div>`,
     photos: `<div class="album">
-      <h3>Field trips</h3>
+      <h3>${tr("Field trips", "Excursiones")}</h3>
       <div class="prints" aria-hidden="true">
         <svg viewBox="0 0 100 140" preserveAspectRatio="xMidYMid slice">
           <rect width="100" height="140" fill="#f5c68b"/><circle cx="62" cy="43" r="22" fill="#fff2cc"/>
@@ -83,11 +84,11 @@
   };
 
   // The start-at-login item of each system: src/ui/*.rs, AT_LOGIN.
-  const AT_LOGIN = { win: "Show when Windows starts", mac: "Open at login", linux: "Show at login" };
+  const AT_LOGIN = { win: tr("Show when Windows starts", "Mostrar al iniciar Windows"), mac: tr("Open at login", "Abrir al iniciar sesión"), linux: tr("Show at login", "Mostrar al iniciar sesión") };
   /** The program's menu, top to bottom. `null` is a line. */
   const menuTexts = (name, start, login) => [
-    `Open ${name}`, null, "Start", "Restart", "Stop", `Runs: ${start}`, null,
-    `${login ? "✓ " : ""}${AT_LOGIN[trayOs.get()]}`, null, "Close trayserve",
+    `${tr("Open ", "Abrir ")}${name}`, null, tr("Start", "Iniciar"), tr("Restart", "Reiniciar"), tr("Stop", "Detener"), `${tr("Runs: ", "Ejecuta: ")}${start}`, null,
+    `${login ? "✓ " : ""}${AT_LOGIN[trayOs.get()]}`, null, tr("Close trayserve", "Cerrar trayserve"),
   ];
   globalThis.trayDemo = { json, PAGES, menuTexts, projectIcon };
 
@@ -156,32 +157,32 @@
     }
     if (s.starting) return { is: "starting" };
     if (s.stopped) return { is: "stopped" };
-    return { is: "down", red: s.seenUp, detail: s.code ? `answers HTTP ${s.code}, only 2xx counts` : undefined };
+    return { is: "down", red: s.seenUp, detail: s.code ? tr(`answers HTTP ${s.code}, only 2xx counts`, `responde HTTP ${s.code}, solo cuenta 2xx`) : undefined };
   }
 
   // Like the program: a notification when a server starts, restarts or stops (notify = true).
   const NOTE = 2600;
 
   function start(s, again) {
-    if (s.code === 200 && !s.starting) return say(s, "It is already responding.");
+    if (s.code === 200 && !s.starting) return say(s, tr("It is already responding.", "Ya está respondiendo."));
     // Every server here was started by its icon, so one that fails is still remembered.
-    if (s.code === 500 || s.starting) return say(s, `It was already started and still runs: process ${s.pid}. Use Restart or Stop.`);
+    if (s.code === 500 || s.starting) return say(s, `${tr("It was already started and still runs: process ", "Ya está en marcha el proceso ")}${s.pid}${tr(". Use Restart or Stop.", ". Usá Reiniciar o Detener.")}`);
     s.stopped = false;
     s.pid = newPid();
     s.starting = setTimeout(() => {
       s.starting = 0;
       s.code = 200;
-      say(s, again ? "Restarted." : "Started.", NOTE);
+      say(s, again ? tr("Restarted.", "Se reinició.") : tr("Started.", "Se inició."), NOTE);
     }, START_TIME);
     render();
   }
 
   function stop(s, quiet) {
-    if (s.code === 0 && !s.starting) return say(s, `Nothing is listening on port ${s.port}.`);
+    if (s.code === 0 && !s.starting) return say(s, `${tr("Nothing is listening on port ", "Ningún proceso escucha en el puerto ")}${s.port}.`);
     clearTimeout(s.starting);
     Object.assign(s, { starting: 0, code: 0, stopped: true });
     if (quiet === true) render();
-    else say(s, "Stopped.", NOTE);
+    else say(s, tr("Stopped.", "Se detuvo."), NOTE);
   }
 
   function restart(s) {
@@ -199,7 +200,7 @@
     if (hovered === s) hovered = null;
     if (selected === s) selected = servers.find((x) => !x.hidden) ?? s;
     gone.hidden = false;
-    $("span", gone).textContent = `The icon of ${s.name} is closed. ${s.code ? "Its server keeps running." : "Its server was not running."}`;
+    $("span", gone).textContent = `${tr("The icon of ", "El ícono de ")}${s.name}${tr(" is closed. ", " está cerrado. ")}${s.code ? tr("Its server keeps running.", "El servidor sigue activo.") : tr("Its server was not running.", "El servidor estaba detenido.")}`;
     render();
     $("button", gone).focus();
   }
@@ -225,18 +226,18 @@
 
   // --- Drawing --------------------------------------------------------------------------------
   function explain(s, p, t) {
-    if (p.is === "starting") return "Starting… Waiting for a 2xx response.";
-    if (p.is === "stopped") return "Server stopped.";
-    if (s.code === 0) return "Server unavailable.";
-    if (s.code === 500) return "Expected a 2xx response.";
+    if (p.is === "starting") return tr("Starting… Waiting for a 2xx response.", "Iniciando… Esperando una respuesta 2xx.");
+    if (p.is === "stopped") return tr("Server stopped.", "Servidor detenido.");
+    if (s.code === 0) return tr("Server unavailable.", "Servidor no disponible.");
+    if (s.code === 500) return tr("Expected a 2xx response.", "Se esperaba una respuesta 2xx.");
     const r = p.report;
-    if (!r.json) return "No valid JSON. Any 2xx is enough to be responding.";
-    if (t.cut) return `Cut at ${TIP_MAX} characters${trayOs.get() === "win" ? ", the limit of a Windows tooltip" : ""}.`;
+    if (!r.json) return tr("No valid JSON. Any 2xx is enough to be responding.", "El JSON no es válido. Cualquier respuesta 2xx indica que está activo.");
+    if (t.cut) return `${tr("Cut at ", "El mensaje se corta a los ")}${TIP_MAX}${tr(" characters", " caracteres")}${trayOs.get() === "win" ? tr(", the limit of a Windows tooltip", ", el límite de Windows") : ""}.`;
     if (r.level === "unknown") return `“${r.raw.slice(0, 16)}” is not ok, warn or fail, so it is gray.`;
-    if (r.clipped) return "Each line is cut at 60 characters.";
-    if (t.dropped) return "The tooltip shows three lines at most.";
-    if (!r.level) return "Without status, a 2xx is enough to be responding.";
-    return "Edit JSON to update the tooltip.";
+    if (r.clipped) return tr("Each line is cut at 60 characters.", "Cada línea se corta a los 60 caracteres.");
+    if (t.dropped) return tr("The tooltip shows three lines at most.", "El mensaje muestra hasta tres líneas.");
+    if (!r.level) return tr("Without status, a 2xx is enough to be responding.", "Si falta status, una respuesta 2xx indica que está activo.");
+    return tr("Edit JSON to update the tooltip.", "Editá el JSON para actualizar el mensaje.");
   }
 
   /** Centers `box` over the icon of `s` and keeps it inside the bar. */
@@ -254,7 +255,7 @@
       s.tip = tooltip(s.name, p);
       s.button.hidden = s.project.disabled = s.hidden;
       s.project.setAttribute("aria-pressed", String(s === opened));
-      s.project.setAttribute("aria-label", `Open ${s.name}, localhost:${s.port}, ${s.hidden ? "icon closed" : word(p)}`);
+      s.project.setAttribute("aria-label", `${tr("Open ", "Abrir ")}${s.name}, localhost:${s.port}, ${s.hidden ? tr("icon closed", "ícono cerrado") : word(p)}`);
       s.button.classList.toggle("on", s === selected);
       s.button.setAttribute("aria-label", s.tip.text.replaceAll("\n", ". "));
       const rings = s.hidden ? 0 : trayWallpaper.strength(p);
@@ -289,7 +290,7 @@
     note.textContent = `${explain(selected, p, selected.tip)} `;
     if (selected.code !== 200 && !selected.starting) {
       const again = selected.code === 500 ? restart : start;
-      note.append(el("button", { type: "button", textContent: again === start ? "Start it" : "Restart it", onclick: () => again(selected) }));
+      note.append(el("button", { type: "button", textContent: again === start ? tr("Start it", "Iniciar") : tr("Restart it", "Reiniciar"), onclick: () => again(selected) }));
     }
     $("#count").textContent = `${selected.tip.text.length}/${TIP_MAX}`;
 
@@ -338,11 +339,11 @@
     const page = $("#window-page");
     page.scrollTop = 0;
     if (view === "up") page.innerHTML = PAGES[s.name];
-    else if (view === "error") page.innerHTML = "<h3>500</h3><p>The server answered with an error.</p>";
+    else if (view === "error") page.innerHTML = `<h3>500</h3><p>${tr("The server answered with an error.", "El servidor respondió con un error.")}</p>`;
     else {
-      page.innerHTML = `<h3>${view === "starting" ? "Starting…" : "Nothing is answering here"}</h3>`;
+      page.innerHTML = `<h3>${view === "starting" ? tr("Starting…", "Iniciando…") : tr("Nothing is answering here", "Acá no responde nada")}</h3>`;
       if (view !== "starting")
-        page.append(el("p", { textContent: `${s.name} is ${word(p)}.` }), el("button", { type: "button", textContent: "Start it", onclick: () => start(s) }));
+        page.append(el("p", { textContent: `${s.name}${tr(" is ", ": ")}${word(p)}.` }), el("button", { type: "button", textContent: tr("Start it", "Iniciar"), onclick: () => start(s) }));
     }
   }
 
@@ -531,7 +532,7 @@
     const field = /("status"\s*:\s*)"(?:[^"\\]|\\.)*"/;
     selected.code = 200;
     if (report(selected.body).json && field.test(selected.body)) selected.body = selected.body.replace(field, `$1"${value}"`);
-    else selected.body = json({ status: value, text: "2 jobs waiting" });
+    else selected.body = json({ status: value, text: tr("2 jobs waiting", "2 tareas en espera") });
     render();
   });
 
@@ -547,7 +548,7 @@
       try {
         await navigator.clipboard.writeText(source.textContent);
         icon.setAttribute("href", "#check");
-        label.textContent = "Copied";
+        label.textContent = tr("Copied", "Copiado");
       } catch {
         getSelection().selectAllChildren(source);
         label.textContent = trayOs.get() === "mac" ? "⌘C" : "Ctrl+C";
