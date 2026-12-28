@@ -5,6 +5,8 @@
 
 use std::path::{Path, PathBuf};
 
+pub mod port;
+
 /// A loopback `http://` address.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Url {
@@ -56,7 +58,7 @@ impl Url {
 }
 
 /// One server of the project: what the icon checks, opens, starts and stops.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Server {
     /// The name of its `[section]`, or the project's name for the keys at the top.
     pub name: String,

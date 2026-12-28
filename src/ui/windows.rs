@@ -163,6 +163,58 @@ pub fn quit() {
     unsafe { DestroyWindow(h()) };
 }
 
+/// The owner thread runs the native modal loop. The worker keeps polling.
+pub fn ask_port(name: &str, current: u16) -> Result<Option<u16>, String> {
+    unsafe extern "system" fn dialog(d: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> isize {
+        // SAFETY: DialogBoxParamW is synchronous. Its init parameter lives until it returns.
+        unsafe {
+            match msg {
+                WM_INITDIALOG => {
+                    let (title, port) = &*(lp as *const (Vec<u16>, u16));
+                    SetWindowTextW(d, title.as_ptr());
+                    SetDlgItemInt(d, 202, u32::from(*port), 0);
+                }
+                WM_COMMAND if wp as u16 == IDOK as u16 => {
+                    let port = GetDlgItemInt(d, 202, null_mut(), 0);
+                    if (1..=65535).contains(&port) {
+                        EndDialog(d, port as isize);
+                    } else {
+                        MessageBoxW(
+                            d,
+                            wide("Enter a port from 1 to 65535.").as_ptr(),
+                            wide("Change port").as_ptr(),
+                            MB_OK | MB_ICONWARNING,
+                        );
+                    }
+                }
+                WM_CLOSE => {
+                    EndDialog(d, 0);
+                }
+                WM_COMMAND if wp as u16 == IDCANCEL as u16 => {
+                    EndDialog(d, 0);
+                }
+                _ => return 0,
+            }
+            1
+        }
+    }
+    let args = (wide(&format!("Change port - {name}")), current);
+    // SAFETY: 201 is the dialog resource in this module, owned by the tray window.
+    match unsafe {
+        DialogBoxParamW(
+            GetModuleHandleW(null()),
+            201 as *const u16,
+            h(),
+            Some(dialog),
+            &raw const args as isize,
+        )
+    } {
+        -1 => Err(std::io::Error::last_os_error().to_string()),
+        0 => Ok(None),
+        port => Ok(Some(port as u16)),
+    }
+}
+
 /// A popup menu with `items`. Destroying it destroys its submenus too.
 ///
 /// SAFETY: call on the window's thread.

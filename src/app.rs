@@ -42,6 +42,7 @@ impl Who {
 
 /// What to do, to which servers, and who asked, for the log.
 enum Cmd {
+    Port(Box<Server>, u16),
     Start(Who, &'static str),
     Restart(Who, &'static str),
     Stop(Who, &'static str),
@@ -74,6 +75,7 @@ static SEEN: Mutex<Vec<Seen>> = Mutex::new(Vec::new());
 #[derive(Clone, Copy, Debug)]
 pub enum Action {
     Open(usize),
+    Port(usize),
     Start(Option<usize>),
     Restart(Option<usize>),
     Stop(Option<usize>),
@@ -95,6 +97,7 @@ impl Action {
             Action::Stop(None) => 4,
             Action::Quit => 5,
             Action::AtLogin => 7,
+            Action::Port(i) => 8 + i,
             Action::Open(i) => one(i, 0),
             Action::Start(Some(i)) => one(i, 1),
             Action::Restart(Some(i)) => one(i, 2),
@@ -110,6 +113,7 @@ impl Action {
             4 => Action::Stop(None),
             5 => Action::Quit,
             7 => Action::AtLogin,
+            8..=13 => Action::Port(id - 8),
             n if n >= SERVER_IDS => {
                 let i = Some((n - SERVER_IDS) / 4);
                 match (n - SERVER_IDS) % 4 {
@@ -181,6 +185,13 @@ fn controls(s: &Server, v: View, i: Option<usize>) -> Vec<Item> {
     if v.start {
         let cmd: String = s.start.join(" ").chars().take(90).collect();
         m.push(text(format!("Runs: {cmd}")));
+    }
+    if config::port::editable(s) {
+        m.push(entry(
+            format!("Change port ({})...", s.health.port),
+            Action::Port(i.unwrap_or(0)),
+            !(v.running || v.up),
+        ));
     }
     m
 }
@@ -271,6 +282,18 @@ pub fn act(a: Action, shown: Option<&Config>, by: &'static str) {
             if let Some(s) = cfg.servers.get(i) {
                 journal::log(&format!("open [{}] in the browser: {by}", s.name));
                 ui::open_url(&s.url);
+            }
+        }
+        Action::Port(i) => {
+            let Some(s) = cfg.servers.get(i).filter(|s| config::port::editable(s)) else {
+                return;
+            };
+            match ui::ask_port(&s.name, s.health.port) {
+                Ok(Some(port)) if port != s.health.port => {
+                    send(Cmd::Port(Box::new(s.clone()), port))
+                }
+                Ok(_) => {}
+                Err(e) => ui::say(&s.name, &e),
             }
         }
         Action::Start(i) => send(Cmd::Start(Who::new(&cfg, i), by)),
@@ -610,6 +633,35 @@ struct Worker {
 }
 
 impl Worker {
+    fn change_port(&mut self, old: &Server, port: u16) -> Result<(), String> {
+        let run = self
+            .runs
+            .iter()
+            .find(|r| r.cfg == *old)
+            .ok_or("The server changed. Open the menu again.")?;
+        if run.ours() || run.starting_until.is_some() || proc::taken(run.port()).is_some() {
+            return Err("Stop this server before changing its port.".into());
+        }
+        if proc::taken(port).is_some() {
+            return Err(format!(
+                "Port {port} is already in use. Choose another port."
+            ));
+        }
+        // Catch ports reserved by the OS as well as listeners.
+        let check = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port))
+            .map_err(|_| format!("Port {port} is unavailable. Choose another port."))?;
+        config::port::save(&self.path, old, port)?;
+        journal::log(&format!(
+            "changed [{}] port {} to {port} from the menu",
+            old.name, old.health.port
+        ));
+        drop(check);
+        self.stamp[0] = None;
+        self.reload();
+        self.poll();
+        Ok(())
+    }
+
     /// Shows the state of every server, and tells the menu.
     fn draw(&self) {
         let phases: Vec<Phase> = self.runs.iter().map(|r| r.phase.clone()).collect();
@@ -770,6 +822,11 @@ fn worker(cfg: Config, path: PathBuf, rx: Receiver<Cmd>) {
         };
         w.reload();
         match event {
+            Ok(Cmd::Port(server, port)) => {
+                if let Err(e) = w.change_port(&server, port) {
+                    ui::say(&server.name, &e);
+                }
+            }
             Ok(Cmd::Start(who, by)) => w.start(&who, by),
             Ok(Cmd::Stop(who, by)) => w.stop(&who, by),
             Ok(Cmd::Restart(who, by)) => w.restart(&who, by),

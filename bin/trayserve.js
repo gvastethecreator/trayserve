@@ -128,7 +128,7 @@ function wide(file) {
 }
 
 /** The project's own dev command, so that the menu gets Start, Restart and Stop. */
-function devCommand() {
+function devCommand(port) {
   if (!existsSync("package.json")) return;
   let pkg;
   try {
@@ -146,7 +146,16 @@ function devCommand() {
     "yarn.lock": "yarn",
   };
   const lock = Object.keys(locks).find((file) => existsSync(file));
-  return [locks[lock] ?? "npm", "run", script];
+  const manager = locks[lock] ?? "npm";
+  const command = [manager, "run", script];
+  // Only forward the port to a recognizable Vite server. A wrapper may use its own flags.
+  const dev = scripts[script].trim();
+  if (/^(?:vite(?=$|\s+-)|vp\s+dev\b)/.test(dev) && !/[&|;<>\r\n]/.test(dev)) {
+    if (manager === "npm") command.push("--");
+    command.push("--port", String(port));
+    if (!/\s--strictPort\b/.test(dev)) command.push("--strictPort");
+  }
+  return command;
 }
 
 function init(url, chosen) {
@@ -158,7 +167,7 @@ function init(url, chosen) {
   if (existsSync(config)) fail("tray/tray.toml already exists, nothing was changed");
 
   // Before anything is written: a broken package.json must leave the project as it was.
-  const start = devCommand();
+  const start = devCommand(Number(port[1] ?? 80));
   const exe = program();
   let icon = chosen;
   if (chosen) {

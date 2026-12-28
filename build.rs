@@ -18,6 +18,7 @@ fn main() {
         .set("OriginalFilename", "trayserve.exe")
         .set("InternalName", "trayserve")
         .set_icon("assets/trayserve.ico")
+        .append_rc_content(include_str!("assets/port.rc"))
         .set_manifest_file("assets/trayserve.manifest")
         .compile()
         .expect("the Windows SDK resource compiler (rc.exe) is needed");

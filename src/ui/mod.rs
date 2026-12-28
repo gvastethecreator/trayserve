@@ -1,5 +1,5 @@
 //! The tray icon of each system. Each gives the same functions: `run`, `show`, `reset`, `say`,
-//! `quit`, `open_url`, `fail`, `print`, and the constant `AT_LOGIN`. macOS and Linux
+//! `quit`, `open_url`, `ask_port`, `fail`, `print`, and the constant `AT_LOGIN`. macOS and Linux
 //! share the ones below.
 
 #[cfg(target_os = "linux")]
@@ -25,6 +25,42 @@ pub fn fail(msg: &str) -> ! {
 #[cfg(unix)]
 pub fn print(text: &str) {
     println!("{text}");
+}
+
+#[cfg(unix)]
+pub fn ask_port(name: &str, current: u16) -> Result<Option<u16>, String> {
+    let title = format!("Change port - {name}");
+    let prompt = "Port (1-65535). This updates tray.toml. Browser data stays on the old port.";
+    let port = current.to_string();
+    #[cfg(target_os = "linux")]
+    let result = std::process::Command::new("zenity")
+        .args([
+            "--entry",
+            "--title",
+            &title,
+            "--text",
+            prompt,
+            "--entry-text",
+            &port,
+        ])
+        .output()
+        .map_err(|e| format!("Cannot open the Zenity port dialog: {e}"))?;
+    #[cfg(target_os = "macos")]
+    let result = std::process::Command::new("/usr/bin/osascript")
+        .args(["-e", "on run argv", "-e",
+               "return text returned of (display dialog (item 1 of argv) with title (item 2 of argv) default answer (item 3 of argv))",
+               "-e", "end run", "--", prompt, &title, &port])
+        .output().map_err(|e| e.to_string())?;
+    if !result.status.success() {
+        return Ok(None);
+    }
+    String::from_utf8_lossy(&result.stdout)
+        .trim()
+        .parse::<u16>()
+        .ok()
+        .filter(|p| *p != 0)
+        .map(Some)
+        .ok_or_else(|| "Enter a port from 1 to 65535.".into())
 }
 
 /// The dot of the picture on screen. `None`: draw it again, as after an edit of the icon.

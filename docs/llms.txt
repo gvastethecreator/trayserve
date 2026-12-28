@@ -67,6 +67,12 @@ icon = "../public/favicon.ico"    # required: .ico or .png, best square, up to 8
 | `cwd` | project folder | Folder where `start` runs |
 | `autostart` | `false` | With `true`, showing the icon also starts the server if it does not answer |
 
+### Change a port from the tray
+
+Stop the server first. Choose **Change port** in the menu or the server's submenu. Saving updates the address, the health check and the matching port argument in the project's `tray.toml`. It does not restart a server or change the normal development command. Browser storage stays at the old origin.
+
+Keep the same port in `url`, `health` and `start`. For a Vite script, for example, use `start = ["pnpm", "run", "dev", "--port", "45333", "--strictPort"]`. With npm put `"--"` before `"--port"`. The menu recognizes a single `--port NUMBER` or `--port=NUMBER`. It also works without a start command. Other commands and separate health ports need a manual edit. The Linux dialog uses Zenity.
+
 ### Several servers
 
 Keep `icon`, `name`, `id`, `interval` and `notify` at the top. Give each server a `[name]` section with its own `url`, and `health`, `start`, `cwd`, `autostart` if needed. Up to 6 servers, each on its own port. `init` writes one server: add the sections by hand, then run `--check`.
