@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `trayserve --projects` lists every readable project even if another is missing or invalid. It reports the affected paths and duplicate ports on stderr and still exits 1. Opening the tray icon warns about unreadable entries. Port changes still require a complete list.
+
 ## 0.1.5
 
 - Change an idle server's port from the menu. Trayserve updates the address, health check and matching start argument together. The menu shows the name and PID of each listener on the health port.

@@ -77,7 +77,9 @@ Use 1 to 65535, digits only. `init` forwards the port and strict port option to 
 
 ### Keep ports unique across projects
 
-Run `trayserve --projects` for the local list path and the current ports. In the optional UTF-8 file `projects.txt`, use one absolute local path to a tray config per line, without quotes. A line starting with # is a comment. Keep this file out of the repository. Add new projects explicitly and remove paths that no longer exist.
+Run `trayserve --projects` for the local list path and the current ports. In the optional UTF-8 file `projects.txt`, use one absolute local path to a tray config per line, without quotes. A line starting with # is a comment. Keep this file out of the repository. Add new projects explicitly.
+
+The command prints every readable project on stdout. It reports missing or invalid paths and duplicate ports on stderr and exits 1 if it finds any. Check whether a drive is disconnected before removing a path. The launcher warns about unreadable entries when opening an icon. Changing or reserving a port requires a complete list.
 
 `trayserve --projects 3000` checks the list for port 3000. Exit 1 means it is reserved or a check failed. It does not check for listeners. `init`, `--check` and **Change port** check the listed projects even if they are stopped. The menu also checks live listeners. If the edit fails, the original file stays intact.
 

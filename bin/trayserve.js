@@ -108,8 +108,8 @@ function program() {
 }
 
 /** Runs the exe without showing an icon. Exit code 0: fine, 1: not, 2: that icon already runs. */
-function check(exe, file) {
-  const r = spawnSync(exe, ["--check", file], { encoding: "utf8", windowsHide: true });
+function check(exe, file, ...options) {
+  const r = spawnSync(exe, ["--check", file, ...options], { encoding: "utf8", windowsHide: true });
   if (r.error) fail(r.error.message);
   const why = (r.stderr ?? "").trim();
   if (![0, 1, 2].includes(r.status))
@@ -165,10 +165,12 @@ function devCommand(port) {
 
 function projects(exe, port) {
   const args = port === undefined ? ["--projects"] : ["--projects", String(port)];
-  const r = spawnSync(exe, args, { encoding: "utf8", windowsHide: true });
+  // Keep the readable rows even when the list is incomplete and the command exits 1.
+  const r = spawnSync(exe, args, {
+    encoding: "utf8", windowsHide: true, stdio: ["ignore", "inherit", "pipe"],
+  });
   if (r.error) fail(r.error.message);
   if (r.status !== 0) fail(r.stderr.trim() || "could not check the project list");
-  if (r.stdout) process.stdout.write(r.stdout);
 }
 
 function init(url, chosen) {
@@ -284,7 +286,7 @@ function showLinux(exe, file) {
 function show(arg) {
   const file = config(arg);
   const exe = program();
-  const { code, why } = check(exe, file);
+  const { code, why } = check(exe, file, "--for-tray");
   if (code === 1) fail(why);
   if (code === 2) return say(why);
   if (process.platform === "linux") return showLinux(exe, file);

@@ -34,7 +34,7 @@ trayserve --projects [port]               list local project ports or test a res
 trayserve --version";
 
 /// `--check`: says on stderr what is wrong with a config or an icon, and never opens a dialog.
-fn check(path: &Path) -> i32 {
+fn check(path: &Path, launching: bool) -> i32 {
     let readable = |icon: &Path| {
         let ok = trayserve::icon::load_base(icon, 16).is_some();
         if !icon.is_file() {
@@ -99,9 +99,17 @@ fn check(path: &Path) -> i32 {
             if let Some(warning) = server.port_warning() {
                 eprintln!("{}: {warning}", server.name);
             }
-            for port in server.ports() {
-                others.available(port)?;
-            }
+        }
+        let mut ports = cfg.servers.iter().flat_map(config::Server::ports);
+        if !launching {
+            return others.check_ports(ports);
+        }
+        // Showing an existing icon does not allocate a port. Still reject known collisions.
+        for error in others.errors() {
+            eprintln!("Warning: {error}");
+        }
+        if let Some(conflict) = ports.find_map(|port| others.conflict(port)) {
+            return Err(conflict);
         }
         Ok(())
     };
@@ -137,13 +145,20 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let first = args.next();
     match first.as_deref() {
-        Some("--check") => std::process::exit(check(Path::new(&args.next().unwrap_or_default()))),
+        Some("--check") => {
+            let file = args.next().unwrap_or_default();
+            std::process::exit(check(
+                Path::new(&file),
+                args.next().as_deref() == Some("--for-tray"),
+            ))
+        }
         Some("--projects") => {
             let result = Projects::load(None).and_then(|projects| match args.next() {
                 Some(port) => projects.available(config::port::number(&port)?),
                 None => {
-                    ui::print(&projects.listing()?);
-                    Ok(())
+                    let (listing, status) = projects.listing();
+                    ui::print(&listing);
+                    status
                 }
             });
             if let Err(e) = result {
