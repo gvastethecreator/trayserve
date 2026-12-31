@@ -112,11 +112,7 @@
   "Notifications use it. On Debian and Ubuntu, install": "En Debian y Ubuntu, instalá",
   "Give every local server a light.": "Una luz para cada servidor local.",
   "or hand it to your coding agent": "o pasáselo a tu agente de programación",
-  "trayserve, MIT license": "trayserve, licencia MIT",
   "Links": "Enlaces",
-  "Documentation": "Documentación",
-  "Source": "Código",
-  "Latest release": "Última versión",
   "With your project": "Con tu proyecto",
   ", or check": ", o marcá",
   "Show when Windows starts": "Mostrar al iniciar Windows",
@@ -163,5 +159,14 @@
   "Allow browser downloads in System Settings → Privacy &amp; Security. Notifications appear under Script Editor.": "Permití las descargas del navegador en Configuración del Sistema → Privacidad y seguridad. Las notificaciones aparecen bajo Editor de Scripts.",
   ".exe": ".exe",
   "libnotify-bin": "libnotify-bin",
-  ",\n  \"text\": \"2 jobs waiting\"\n}": ",\n  \"text\": \"2 tareas en espera\"\n}"
+  ",\n  \"text\": \"2 jobs waiting\"\n}": ",\n  \"text\": \"2 tareas en espera\"\n}",
+  "Guide": "Guía",
+  "Code": "Código",
+  "Agents": "Agentes",
+  "Mail": "Mail",
+  "Sponsor": "Sponsor",
+  "Ko-fi": "Ko-fi",
+  "gvaste.dev": "gvaste.dev",
+  "Write to contact@gvaste.dev": "Escribir a contact@gvaste.dev",
+  "Sponsor on GitHub": "Sponsor en GitHub"
 }

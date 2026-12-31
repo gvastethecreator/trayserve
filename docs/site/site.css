@@ -320,7 +320,6 @@ output { font: 13px var(--mono); font-variant-numeric: tabular-nums; white-space
 .s-desk { flex: 1; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-content: start; gap: 32px clamp(32px, 5vw, 96px); padding-block: clamp(40px, 9vh, 110px) 32px; }
 .ready .s-desk { min-height: 440px; }
 .say { font: 600 clamp(1.75rem, 2.5vw, 2.5rem)/1.08 var(--head); letter-spacing: -.01em; color: var(--hi); min-height: 2.2em; max-width: 12em; margin-top: .3em; }
-.links { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 32px; padding-block: 28px 36px; border-top: 1px solid #1f1f1f; color: var(--dim); font-size: 15px; }
 .s-bar { display: none; height: 48px; background: var(--bar); border-top: 1px solid #4c4c4c; box-shadow: 0 -1px #0a0a0a, 0 -12px 28px -6px #000a; }
 .ready .s-bar { display: block; }
 .s-bar > * { position: relative; height: 100%; display: flex; align-items: center; gap: 12px; }
@@ -524,7 +523,6 @@ output { font: 13px var(--mono); font-variant-numeric: tabular-nums; white-space
   .limits, .hides { grid-template-columns: minmax(0, 1fr); }
   .sets button { padding-inline: 9px; min-height: 44px; }
   .codes span { padding: 11px 6px; }
-  footer nav a { padding: 10px 0; }
   .s-desk { grid-template-columns: minmax(0, 1fr); padding-top: 32px; }
   /* Room for the window that the story opens above the taskbar. */
   .ready .s-desk { padding-bottom: 290px; }
@@ -599,6 +597,3 @@ output { font: 13px var(--mono); font-variant-numeric: tabular-nums; white-space
   html { scroll-behavior: auto; }
   *, ::before, ::after { animation: none !important; transition: none !important; }
 }
-
-.links .site-language { gap: 0; }
-.links .site-language a { font: inherit; }

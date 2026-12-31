@@ -34,6 +34,8 @@
 <link rel="stylesheet" href="site/bits.css">
 <script type="module" src="site/bits.js"></script>
 <noscript><style>.bar { display: none; }</style></noscript>
+<link rel="stylesheet" href="site/footer.css">
+<script src="site/footer.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#add">Skip to setup</a>
@@ -339,15 +341,21 @@ npx trayserve</code></pre>
 </section>
 </main>
 
-<footer class="wrap links">
-  <span>trayserve, MIT license</span>
-  <nav aria-label="Links">
-    <a href="https://github.com/gvastethecreator/trayserve#readme">Documentation</a>
-    <a href="https://github.com/gvastethecreator/trayserve">Source</a>
-    <a href="https://github.com/gvastethecreator/trayserve/releases/latest">Latest release</a>
-    <a href="https://www.npmjs.com/package/trayserve">npm</a>
-    <a href="llms.txt">llms.txt</a>
-  </nav>
+<footer class="ts-end">
+  <canvas class="ts-wall" aria-hidden="true"></canvas>
+  <p class="ts-tip" aria-hidden="true" hidden><b></b><span></span></p>
+  <nav class="ts-bar" aria-label="Links"><ul>
+    <li><a href="https://github.com/gvastethecreator/trayserve#readme" data-icon="docs"><canvas width="32" height="32" aria-hidden="true"></canvas><span>Guide</span></a></li>
+    <li><a href="https://github.com/gvastethecreator/trayserve" data-icon="code"><canvas width="32" height="32" aria-hidden="true"></canvas><span>Code</span></a></li>
+    <li><a href="https://github.com/gvastethecreator/trayserve/releases/latest" data-icon="get"><canvas width="32" height="32" aria-hidden="true"></canvas><span>Download</span></a></li>
+    <li><a href="https://www.npmjs.com/package/trayserve" data-icon="npm" data-ask="https://registry.npmjs.org/trayserve"><canvas width="32" height="32" aria-hidden="true"></canvas><span>npm</span></a></li>
+    <li><a href="llms.txt" data-icon="agent" aria-label="Setup for coding agents"><canvas width="32" height="32" aria-hidden="true"></canvas><span>Agents</span></a></li>
+    <li><a href="https://github.com/sponsors/gvastethecreator" data-icon="heart" aria-label="Sponsor on GitHub"><canvas width="32" height="32" aria-hidden="true"></canvas><span>Sponsor</span></a></li>
+    <li><a href="https://ko-fi.com/gvaste" data-icon="cup"><canvas width="32" height="32" aria-hidden="true"></canvas><span>Ko-fi</span></a></li>
+    <li><a href="https://gvaste.dev/" data-icon="me"><canvas width="32" height="32" aria-hidden="true"></canvas><span>gvaste.dev</span></a></li>
+    <li><a href="mailto:contact@gvaste.dev" data-icon="mail" aria-label="Write to contact@gvaste.dev"><canvas width="32" height="32" aria-hidden="true"></canvas><span>Mail</span></a></li>
+  </ul></nav>
+  <div class="ts-clock"><!-- language --><time aria-hidden="true"></time></div>
 </footer>
 </body>
 </html>

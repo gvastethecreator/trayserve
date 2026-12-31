@@ -1,5 +1,5 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
-import { head, languageLinks } from "./language.mjs";
+import { head, languageLink } from "./language.mjs";
 const home = "https://trayserve.gvaste.dev";
 const html = await readFile("index.html", "utf8");
 const spanish = JSON.parse(await readFile("es.json", "utf8"));
@@ -20,6 +20,7 @@ for (const lang of ["en", "es"]) {
       .replace('<html lang="en"', '<html lang="es"')
       .replace(/((?:href|src)=")(site\/|llms.txt|states.svg)/g, "$1../$2")
       .replaceAll(home + '/"', home + '/es/"')
+      .replace('https://gvaste.dev/"', 'https://gvaste.dev/es/"')
       .replaceAll(home + '/site/og.png', home + '/es/og.png')
       .replace("en_US", "es_AR")
       .replaceAll("trayserve: a tray icon for your local server", spanish["trayserve: a tray icon for your local server"])
@@ -28,6 +29,6 @@ for (const lang of ["en", "es"]) {
       .replace(/property="og:image:alt" content="[^"]+"/, 'property="og:image:alt" content="Cuatro íconos en la barra de tareas, uno por servidor. El de shop muestra una alerta por dos tareas en espera."');
   }
   result = result.replace("</head>", head(lang,home) + "</head>")
-    .replace('</footer>', () => '  ' + languageLinks(lang) + '\n</footer>');
+    .replace('<!-- language -->', () => languageLink(lang));
   await writeFile(es ? "../docs/es/index.html" : "../docs/index.html", result);
 }

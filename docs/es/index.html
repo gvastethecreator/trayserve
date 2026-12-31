@@ -34,18 +34,12 @@
 <link rel="stylesheet" href="../site/bits.css">
 <script type="module" src="../site/bits.js"></script>
 <noscript><style>.bar { display: none; }</style></noscript>
+<link rel="stylesheet" href="../site/footer.css">
+<script src="../site/footer.js" defer></script>
 <link rel="alternate" hreflang="en" href="https://trayserve.gvaste.dev/">
 <link rel="alternate" hreflang="es" href="https://trayserve.gvaste.dev/es/">
 <link rel="alternate" hreflang="x-default" href="https://trayserve.gvaste.dev/">
-
-<style>
-.site-language{display:flex;align-items:center;justify-content:center;position:relative;font:500 11px/1 ui-monospace,monospace;letter-spacing:0;text-transform:none;color:inherit;z-index:5}
-.site-language a{display:flex;align-items:center;box-sizing:border-box;width:44px;height:44px;padding:0 10px;color:inherit;text-decoration:none;opacity:.8}
-.site-language a:first-child{justify-content:flex-end}
-.site-language span{position:absolute;opacity:.6;pointer-events:none}
-.site-language a:is([aria-current],:hover){text-decoration:underline;text-underline-offset:3px;opacity:1}
-.site-language a:focus-visible{outline:2px solid currentColor;outline-offset:-5px}
-</style></head>
+</head>
 <body>
 <a class="skip" href="#add">Ir a la instalación</a>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -350,28 +344,21 @@ npx trayserve</code></pre>
 </section>
 </main>
 
-<footer class="wrap links">
-  <span>trayserve, licencia MIT</span>
-  <nav aria-label="Enlaces">
-    <a href="https://github.com/gvastethecreator/trayserve#readme">Documentación</a>
-    <a href="https://github.com/gvastethecreator/trayserve">Código</a>
-    <a href="https://github.com/gvastethecreator/trayserve/releases/latest">Última versión</a>
-    <a href="https://www.npmjs.com/package/trayserve">npm</a>
-    <a href="../llms.txt">llms.txt</a>
-  </nav>
-  <nav class="site-language" aria-label="Idioma"><a href="/" lang="en" hreflang="en" aria-label="English">EN</a><span aria-hidden="true">/</span><a href="/es/" lang="es" hreflang="es" aria-label="Español" aria-current="page">ES</a></nav>
-<script>
-{
-  const links = document.querySelectorAll('.site-language a');
-  for (const link of links) {
-    link.search = location.search;
-    link.hash = location.hash;
-    link.addEventListener('click', () => {
-      try { localStorage.setItem('site.language', link.lang); } catch {}
-    });
-  }
-}
-</script>
+<footer class="ts-end">
+  <canvas class="ts-wall" aria-hidden="true"></canvas>
+  <p class="ts-tip" aria-hidden="true" hidden><b></b><span></span></p>
+  <nav class="ts-bar" aria-label="Enlaces"><ul>
+    <li><a href="https://github.com/gvastethecreator/trayserve#readme" data-icon="docs"><canvas width="32" height="32" aria-hidden="true"></canvas><span>Guía</span></a></li>
+    <li><a href="https://github.com/gvastethecreator/trayserve" data-icon="code"><canvas width="32" height="32" aria-hidden="true"></canvas><span>Código</span></a></li>
+    <li><a href="https://github.com/gvastethecreator/trayserve/releases/latest" data-icon="get"><canvas width="32" height="32" aria-hidden="true"></canvas><span>Descargar</span></a></li>
+    <li><a href="https://www.npmjs.com/package/trayserve" data-icon="npm" data-ask="https://registry.npmjs.org/trayserve"><canvas width="32" height="32" aria-hidden="true"></canvas><span>npm</span></a></li>
+    <li><a href="../llms.txt" data-icon="agent" aria-label="Instalación con un agente"><canvas width="32" height="32" aria-hidden="true"></canvas><span>Agentes</span></a></li>
+    <li><a href="https://github.com/sponsors/gvastethecreator" data-icon="heart" aria-label="Sponsor en GitHub"><canvas width="32" height="32" aria-hidden="true"></canvas><span>Sponsor</span></a></li>
+    <li><a href="https://ko-fi.com/gvaste" data-icon="cup"><canvas width="32" height="32" aria-hidden="true"></canvas><span>Ko-fi</span></a></li>
+    <li><a href="https://gvaste.dev/es/" data-icon="me"><canvas width="32" height="32" aria-hidden="true"></canvas><span>gvaste.dev</span></a></li>
+    <li><a href="mailto:contact@gvaste.dev" data-icon="mail" aria-label="Escribir a contact@gvaste.dev"><canvas width="32" height="32" aria-hidden="true"></canvas><span>Mail</span></a></li>
+  </ul></nav>
+  <div class="ts-clock"><a class="ts-lang" href="/" lang="en" hreflang="en" aria-label="View in English">ENG</a><time aria-hidden="true"></time></div>
 </footer>
 </body>
 </html>
