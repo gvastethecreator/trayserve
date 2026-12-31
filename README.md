@@ -43,22 +43,22 @@ The script downloads the program once, checks its SHA256 and shows the icon. Add
 `tray/tray.toml` needs two lines:
 
 ```toml
-url  = "http://localhost:3000/"
+url = "http://localhost:3000/"
 icon = "icon.ico"
 ```
 
 `icon` is an `.ico` or a `.png`, best if square, up to 8 MB and 2048 px a side. Every other key is optional. Edits apply at the next check, without closing the icon.
 
-| Key | Default | What it does |
-|---|---|---|
-| `health` | `url` | Address to check. It must answer 2xx within 1.5 seconds |
-| `interval` | `30` | Seconds between checks, 5 to 3600 |
-| `name` | project folder | Name in the tooltip and the menu |
-| `id` | host and port of `url` | One icon per `id`. Set it if two projects use the same port; close the icon after changing it |
-| `notify` | `true` | System notifications when a server starts, stops, restarts, stops answering, answers again or changes its `status`. `false` turns them off; errors always show |
-| `start` | none | Command that starts the server, as a list: `["npm", "run", "dev"]`. Adds Start, Restart and Stop to the menu |
-| `cwd` | project folder | Folder where `start` runs |
-| `autostart` | `false` | With `true`, showing the icon also starts the server if it is not responding |
+| Key         | Default                | What it does                                                                                                                                                   |
+| ----------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `health`    | `url`                  | Address to check. It must answer 2xx within 1.5 seconds                                                                                                        |
+| `interval`  | `30`                   | Seconds between checks, 5 to 3600                                                                                                                              |
+| `name`      | project folder         | Name in the tooltip and the menu                                                                                                                               |
+| `id`        | host and port of `url` | One icon per `id`. Set it if two projects use the same port; close the icon after changing it                                                                  |
+| `notify`    | `true`                 | System notifications when a server starts, stops, restarts, stops answering, answers again or changes its `status`. `false` turns them off; errors always show |
+| `start`     | none                   | Command that starts the server, as a list: `["npm", "run", "dev"]`. Adds Start, Restart and Stop to the menu                                                   |
+| `cwd`       | project folder         | Folder where `start` runs                                                                                                                                      |
+| `autostart` | `false`                | With `true`, showing the icon also starts the server if it is not responding                                                                                   |
 
 Only `http://localhost` and `http://127.0.0.1` addresses are accepted. Paths are relative to `tray.toml` and cannot be network paths. The file is a small subset of TOML: one `key = value` per line.
 
@@ -94,13 +94,13 @@ One icon can watch a front end and an API. Keep the project's keys (`icon`, `nam
 icon = "icon.ico"
 
 [web]
-url   = "http://localhost:5173/"
+url = "http://localhost:5173/"
 start = ["npm", "run", "dev:web"]
 
 [api]
-url    = "http://localhost:3000/"
+url = "http://localhost:3000/"
 health = "http://localhost:3000/health"
-start  = ["npm", "run", "dev:api"]
+start = ["npm", "run", "dev:api"]
 ```
 
 The dot shows the worst state of the servers, and the tooltip has one line for each. The menu has an entry that opens each server, Start all, Restart all and Stop all, and a submenu per server with its own Start, Restart and Stop. A click on the icon opens the first server.
