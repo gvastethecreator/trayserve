@@ -104,19 +104,6 @@
   <canvas class="wall" aria-hidden="true"></canvas>
   <header class="wrap top">
     <span class="brand"><svg class="project-icon" data-dot="ok" aria-hidden="true"><use href="#icon-neutral"/></svg>trayserve</span>
-    <nav class="site-language" aria-label="Language"><a href="/" lang="en" hreflang="en" aria-label="English" aria-current="page">EN</a><span aria-hidden="true">/</span><a href="/es/" lang="es" hreflang="es" aria-label="Español">ES</a></nav>
-<script>
-{
-  const links = document.querySelectorAll('.site-language a');
-  for (const link of links) {
-    link.search = location.search;
-    link.hash = location.hash;
-    link.addEventListener('click', () => {
-      try { localStorage.setItem('site.language', link.lang); } catch {}
-    });
-  }
-}
-</script>
     <nav aria-label="Project">
       <a href="https://github.com/gvastethecreator/trayserve">GitHub</a>
       <a href="https://www.npmjs.com/package/trayserve">npm</a>
@@ -383,6 +370,19 @@ npx trayserve</code></pre>
     <a href="https://www.npmjs.com/package/trayserve">npm</a>
     <a href="llms.txt">llms.txt</a>
   </nav>
+  <nav class="site-language" aria-label="Language"><a href="/" lang="en" hreflang="en" aria-label="English" aria-current="page">EN</a><span aria-hidden="true">/</span><a href="/es/" lang="es" hreflang="es" aria-label="Español">ES</a></nav>
+<script>
+{
+  const links = document.querySelectorAll('.site-language a');
+  for (const link of links) {
+    link.search = location.search;
+    link.hash = location.hash;
+    link.addEventListener('click', () => {
+      try { localStorage.setItem('site.language', link.lang); } catch {}
+    });
+  }
+}
+</script>
 </footer>
 </body>
 </html>

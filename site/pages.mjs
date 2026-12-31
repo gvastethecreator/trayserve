@@ -28,6 +28,6 @@ for (const lang of ["en", "es"]) {
       .replace(/property="og:image:alt" content="[^"]+"/, 'property="og:image:alt" content="Cuatro íconos en la barra de tareas, uno por servidor. El de shop muestra una alerta por dos tareas en espera."');
   }
   result = result.replace("</head>", head(lang,home) + "</head>")
-    .replace('<nav aria-label=', () => languageLinks(lang) + '\n    <nav aria-label=');
+    .replace('</footer>', () => '  ' + languageLinks(lang) + '\n</footer>');
   await writeFile(es ? "../docs/es/index.html" : "../docs/index.html", result);
 }
